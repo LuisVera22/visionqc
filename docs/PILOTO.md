@@ -22,6 +22,8 @@ Celular o PC ── HTTPS ──> API Gateway ──> Lambda (FastAPI + ONNX) �
 En https://app.roboflow.com → Settings → API Keys copia tu clave. Escríbela solo en tu terminal.
 
 ```powershell
+git fetch
+git switch feat/piloto-aws
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev,train,roboflow,api]"
 $env:ROBOFLOW_API_KEY = Read-Host "Clave de Roboflow"
