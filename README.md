@@ -25,7 +25,7 @@ src/visionqc/
   inference.py   modelo ONNX y regla de decisión (la usan la API y `visionqc probar`)
   cli.py         comandos `visionqc ...`
 api/             FastAPI + ONNX Runtime para Lambda, y la pantalla web
-infra/           Terraform y desplegar.ps1
+infra/           Terraform, y nube.sh para entrenar y desplegar desde CloudShell
 tests/           pytest (no requiere torch)
 .github/workflows/ci.yml   lint + tests en cada push
 ```

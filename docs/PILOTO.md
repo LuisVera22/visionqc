@@ -17,68 +17,62 @@ Celular o PC ── HTTPS ──> API Gateway ──> Lambda (FastAPI + ONNX) �
 - Siempre da una respuesta, incluso si la foto no es de un panetón.
 - "Sin moho visible" no significa apto para consumo.
 
-## 1. Entrenar el modelo (tu PC)
+## 1. Entrenar (en AWS, sin instalar nada)
 
-En https://app.roboflow.com → Settings → API Keys copia tu clave. Escríbela solo en tu terminal.
+1. Entra a la consola de AWS con tu **cuenta personal**, elige la región **us-east-1** (N. Virginia) y abre
+   **CloudShell** (el ícono `>_` de la barra).
+2. Pega esto:
 
-```powershell
-git fetch
-git switch feat/piloto-aws
-.venv\Scripts\Activate.ps1
-pip install -e ".[dev,train,roboflow,api]"
-$env:ROBOFLOW_API_KEY = Read-Host "Clave de Roboflow"
-visionqc --config configs/piloto.yaml externos
-visionqc --config configs/piloto.yaml catalogo
-visionqc --config configs/piloto.yaml entrenar
+   ```bash
+   git clone -b feat/piloto-aws https://github.com/LuisVera22/visionqc.git && cd visionqc
+   bash infra/nube.sh entrenar
+   ```
+
+3. Comprueba que el número de cuenta sea el tuyo y escribe `si`. Cuando la pida, pega tu clave de Roboflow
+   (https://app.roboflow.com → Settings → API Keys). No se ve al escribirla y queda cifrada en tu cuenta.
+
+CodeBuild descarga las fotos públicas, entrena, guarda el modelo en S3 y construye la imagen de la API. Puedes
+cerrar la ventana: el trabajo sigue. Para volver a verlo, `cd visionqc && bash infra/nube.sh ver`.
+
+Si AWS dice que la cuenta no permite ese tamaño de máquina:
+`TAMANO=BUILD_GENERAL1_MEDIUM bash infra/nube.sh entrenar`.
+
+El modelo y sus medidas quedan en el bucket del taller, en `corridas/<fecha-hora>/` (`model.onnx`,
+`metrics.json`). Si casi no distingue moho, el proceso se detiene y no construye la imagen.
+
+## 2. Desplegar
+
+En el mismo CloudShell:
+
+```bash
+bash infra/nube.sh desplegar
 ```
 
-`externos` no debería avisar de clases sin mapear. Si avisa, corrige `class_map` en
-`configs/external_datasets.yaml` y repite con `externos --solo-adaptar`.
+Muestra la medición del modelo, pide un correo para los avisos de gasto y enseña el plan de Terraform. No crea
+la API hasta que escribas `yes`. Al final te da la dirección y la clave de acceso.
 
-Pruébalo con panetones de verdad antes de publicarlo:
+La primera foto tras un rato sin uso tarda más, porque Lambda carga el modelo: antes de la demo, envía una.
 
-```powershell
-visionqc probar C:\ruta\a\tus\fotos
-visionqc publicar            # copia el modelo a api/pesos/; se niega si no está medido
-```
+## 3. Plan B: correrlo en tu PC
 
-## 2. Probar en tu PC
+Descarga los tres archivos de `corridas/<fecha-hora>/` a `api/pesos/` y corre:
 
 ```powershell
+pip install -e ".[api]"
 $env:VISIONQC_LOCAL = "1"; $env:CLAVE_ACCESO = "prueba"
 uvicorn api.app:app
 ```
 
-Abre http://127.0.0.1:8000 y entra con `prueba`. Aquí el historial vive en memoria. También es tu plan B
-para la demo si algo falla en AWS.
-
-## 3. Desplegar
-
-Va en tu cuenta personal de AWS. Necesitas Docker Desktop abierto, Terraform
-(`winget install -e --id Hashicorp.Terraform`) y la AWS CLI 2.32 o más nueva (`aws --version`).
-
-Usa un perfil aparte, `personal`, para no mezclarla con otras cuentas ni con las credenciales de DynamoDB local.
-Se abre el navegador: revisa que la sesión sea la de tu cuenta personal.
-
-```powershell
-aws login --profile personal
-aws sts get-caller-identity --profile personal                # "Account" es tu número de cuenta
-Copy-Item infra\piloto.tfvars.example infra\piloto.tfvars     # pon tu número de cuenta y tu correo
-.\infra\desplegar.ps1
-terraform -chdir=infra output -raw clave_acceso
-```
-
-El script se detiene si la sesión no es de la cuenta que pusiste en `piloto.tfvars`. Muestra el plan de Terraform dos veces y espera tu `yes`. Al final comprueba que la API responda
-y te da la dirección. La primera foto tras un rato sin uso tarda más, porque Lambda carga el modelo: antes de
-la demo, envía una.
-
-El estado de Terraform queda en `infra/terraform.tfstate` y contiene la clave. No lo borres (sin él,
-Terraform no sabe qué creó) ni lo compartas.
+Abre http://127.0.0.1:8000 y entra con `prueba`. Aquí el historial vive en memoria.
 
 ## Qué crea y cuánto cuesta
 
-ECR, Lambda (2 GB), API Gateway HTTP, S3 privado, DynamoDB bajo demanda, CloudWatch Logs (14 días) y una
-alerta de Budgets. Estimado para **1000 inspecciones al mes** en us-east-1, sin contar la capa gratuita:
+**Entrenamiento** (`entrenar`): CodeBuild de 8 vCPU, que se apaga solo al terminar o a los 60 minutos, un bucket
+S3, un repositorio ECR y un rol de IAM. Unos US$ 0.02 por minuto (tarifa por confirmar en tu factura): cerca de
+US$ 0.50 por corrida y US$ 1.20 como tope.
+
+**Piloto** (`desplegar`): Lambda (2 GB), API Gateway HTTP, S3 privado, DynamoDB bajo demanda, CloudWatch Logs
+(14 días) y una alerta de Budgets. Estimado para **1000 inspecciones al mes** en us-east-1, sin contar la capa gratuita:
 
 | Servicio | Supuesto | US$ al mes |
 |---|---|---|
@@ -95,15 +89,7 @@ aproximadas.
 La alerta avisa por correo al 50 % y al 100 % de US$ 20 del gasto **de toda la cuenta**. No corta el
 servicio.
 
-Para borrar todo:
-
-```powershell
-aws configure export-credentials --profile personal --format powershell | Out-String | Invoke-Expression
-terraform -chdir=infra destroy -var-file=piloto.tfvars -var=etiqueta_imagen=x
-```
-
-Si hay fotos guardadas, se detiene y las conserva. Para borrarlas también, antes de `destroy` corre
-`terraform -chdir=infra apply` con las mismas opciones y `-var=borrar_fotos_al_destruir=true`.
+Para borrar todo menos el modelo y las fotos: `bash infra/nube.sh borrar`.
 
 ## Fuera del piloto, y por qué
 
@@ -111,7 +97,8 @@ Si hay fotos guardadas, se detiene y las conserva. Para borrarlas también, ante
 - **Cámara fija con OpenCV:** el celular cumple la misma función en la demo.
 - **Usuarios con login propio:** hay una sola clave de acceso compartida.
 - **Dashboard en Streamlit:** el resumen va en la misma pantalla web y no exige instalar nada.
-- **Entrenamiento en SageMaker y despliegue desde GitHub Actions:** se hacen desde tu PC.
+- **SageMaker:** las cuentas nuevas suelen tener cuota cero y hay que pedirla. CodeBuild cumple la misma función.
+- **Despliegue desde GitHub Actions:** se hace desde CloudShell con un comando.
 
 ## Datos públicos usados
 

@@ -8,10 +8,6 @@ output "clave_acceso" {
   sensitive = true
 }
 
-output "repositorio" {
-  value = aws_ecr_repository.api.repository_url
-}
-
 output "bucket_fotos" {
   value = aws_s3_bucket.fotos.id
 }

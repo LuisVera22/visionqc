@@ -1,0 +1,135 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Taller de VisionQC. Entrena el modelo y construye la imagen de la API con CodeBuild (lo crea infra/nube.sh).
+
+Parameters:
+  Repositorio:
+    Type: String
+    Default: https://github.com/LuisVera22/visionqc.git
+  Rama:
+    Type: String
+    Default: feat/piloto-aws
+  Tamano:
+    Description: Large = 8 vCPU. Si tu cuenta nueva no lo permite, usa BUILD_GENERAL1_MEDIUM (4 vCPU).
+    Type: String
+    Default: BUILD_GENERAL1_LARGE
+    AllowedValues: [BUILD_GENERAL1_MEDIUM, BUILD_GENERAL1_LARGE]
+
+Resources:
+  Artefactos:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain # aquí queda el modelo entrenado y el estado de Terraform
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+
+  Imagenes:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: visionqc-piloto
+      ImageTagMutability: IMMUTABLE
+      EmptyOnDelete: true
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules": [{"rulePriority": 1, "description": "Conservar las 3 mas recientes",
+            "selection": {"tagStatus": "any", "countType": "imageCountMoreThan", "countNumber": 3},
+            "action": {"type": "expire"}}]}
+
+  Registro:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/codebuild/visionqc-taller
+      RetentionInDays: 14
+
+  Rol:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: codebuild.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: minimo
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Registro.Arn
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource: !Sub "${Artefactos.Arn}/corridas/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Artefactos.Arn
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/visionqc/roboflow"
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !GetAtt Imagenes.Arn
+
+  Proyecto:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: visionqc-taller
+      Description: Se apaga solo al terminar, o a los 60 minutos si algo se cuelga
+      ServiceRole: !GetAtt Rol.Arn
+      TimeoutInMinutes: 60
+      QueuedTimeoutInMinutes: 30
+      Artifacts:
+        Type: NO_ARTIFACTS
+      Environment:
+        Type: LINUX_CONTAINER
+        ComputeType: !Ref Tamano
+        Image: aws/codebuild/standard:7.0
+        PrivilegedMode: true # hace falta para construir la imagen Docker
+        EnvironmentVariables:
+          - { Name: REPOSITORIO, Value: !Ref Repositorio }
+          - { Name: RAMA, Value: !Ref Rama }
+          - { Name: ARTEFACTOS, Value: !Ref Artefactos }
+          - { Name: ECR, Value: !GetAtt Imagenes.RepositoryUri }
+          - { Name: MODO, Value: entrenar }
+          - { Name: CORRIDA, Value: "" }
+      LogsConfig:
+        CloudWatchLogs:
+          Status: ENABLED
+          GroupName: !Ref Registro
+      Source:
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              runtime-versions:
+                python: "3.13"
+            build:
+              commands:
+                - git clone --depth 1 --branch "$RAMA" "$REPOSITORIO" repo
+                - cd repo && bash infra/en_codebuild.sh
+
+Outputs:
+  Artefactos:
+    Value: !Ref Artefactos
+  Imagenes:
+    Value: !GetAtt Imagenes.RepositoryUri

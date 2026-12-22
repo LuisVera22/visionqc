@@ -12,8 +12,8 @@ variable "correo_alertas" {
   type        = string
 }
 
-variable "etiqueta_imagen" {
-  description = "Etiqueta de la imagen en ECR (la pone desplegar.ps1)"
+variable "imagen" {
+  description = "Imagen de la API en ECR, con su etiqueta (la construye CodeBuild)"
   type        = string
 }
 
@@ -38,10 +38,4 @@ variable "umbral_ok" {
   description = "Probabilidad de ok desde la que se acepta; por debajo pide revisión"
   type        = string
   default     = "0.85"
-}
-
-variable "borrar_fotos_al_destruir" {
-  description = "Si es true, terraform destroy también borra las fotos guardadas"
-  type        = bool
-  default     = false
 }

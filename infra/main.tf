@@ -5,7 +5,12 @@ terraform {
     aws    = { source = "hashicorp/aws", version = "~> 6.0" }
     random = { source = "hashicorp/random", version = "~> 3.6" }
   }
-  # Piloto: el estado queda en tu PC. Contiene la clave de acceso: no lo subas a git ni lo compartas.
+  # El estado contiene la clave de acceso: queda en el bucket privado del taller (lo pone nube.sh)
+  backend "s3" {
+    key          = "terraform/piloto.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
+  }
 }
 
 provider "aws" {
@@ -20,32 +25,9 @@ locals {
   nombre = "visionqc-piloto"
 }
 
-# --- Imagen de la API ---------------------------------------------------------------------------
-resource "aws_ecr_repository" "api" {
-  name                 = local.nombre
-  image_tag_mutability = "IMMUTABLE"
-  force_delete         = true
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-}
-
-resource "aws_ecr_lifecycle_policy" "api" {
-  repository = aws_ecr_repository.api.name
-  policy = jsonencode({
-    rules = [{
-      rulePriority = 1
-      description  = "Conservar solo las 3 imagenes mas recientes"
-      selection    = { tagStatus = "any", countType = "imageCountMoreThan", countNumber = 3 }
-      action       = { type = "expire" }
-    }]
-  })
-}
-
 # --- Datos --------------------------------------------------------------------------------------
 resource "aws_s3_bucket" "fotos" {
   bucket_prefix = "${local.nombre}-fotos-"
-  force_destroy = var.borrar_fotos_al_destruir
 }
 
 resource "aws_s3_bucket_public_access_block" "fotos" {
@@ -156,7 +138,7 @@ resource "aws_lambda_function" "api" {
   function_name = local.nombre
   role          = aws_iam_role.api.arn
   package_type  = "Image"
-  image_uri     = "${aws_ecr_repository.api.repository_url}:${var.etiqueta_imagen}"
+  image_uri     = var.imagen
   architectures = ["x86_64"]
   memory_size   = 2048 # mas memoria tambien da mas CPU: baja el tiempo por foto
   timeout       = 29   # API Gateway corta a los 30 s
