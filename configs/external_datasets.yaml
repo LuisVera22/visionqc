@@ -14,7 +14,7 @@ datasets:
     workspace: dataset-makanan-protein
     project: mold_bread
     version: 1
-    license: "VERIFICAR en la página del dataset"
+    license: "CC BY 4.0"
     mode: crop
     class_map:
       mold_bread: moho
@@ -27,6 +27,6 @@ datasets:
     version: 3
     license: "CC BY 4.0"
     mode: crop
-    class_map:                    # VERIFICAR nombres de clase tras la primera descarga
-      mold: moho
-      bread: ok
+    class_map:
+      Mold_bread: moho
+      Normal_bread: ok

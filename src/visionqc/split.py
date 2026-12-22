@@ -11,11 +11,16 @@ Reglas:
 from __future__ import annotations
 
 import random
+import re
 from collections import Counter, defaultdict
 
 from visionqc.catalog import OWN_SOURCE, Record
 
 SPLITS = ("train", "val", "test")
+EXTERNAL_HOLDOUT = ("val_externo", "test_externo")
+
+# "IMG_1_jpg.rf.3f2a_0.jpg" -> "IMG_1": Roboflow exporta varias copias aumentadas de una misma foto
+_ROBOFLOW_SUFFIX = re.compile(r"(_(jpe?g|png|webp|bmp))?\.rf\..*$", re.IGNORECASE)
 
 
 def _group_key(labels: set[str], defect_labels: list[str]) -> tuple[str, ...]:
@@ -56,10 +61,45 @@ def assign_splits(
     return records
 
 
+def origin_id(record: Record) -> str:
+    """Foto original de una imagen externa (une sus copias aumentadas y sus recortes)."""
+    return f"{record.source}/{_ROBOFLOW_SUFFIX.sub('', record.image_path.rsplit('/', 1)[-1])}"
+
+
+def hold_out_external(
+    records: list[Record], frac: float, seed: int, defect_labels: list[str]
+) -> list[Record]:
+    """Aparta una fracción de las fotos externas en val_externo y otra igual en test_externo.
+
+    Solo para el piloto, mientras no haya fotos propias. Llevan nombre aparte a propósito: miden
+    al modelo sobre PAN público, no sobre panetones, y no deben confundirse con val y test.
+    """
+    labels_by_origin: dict[str, set[str]] = defaultdict(set)
+    for r in records:
+        if r.source != OWN_SOURCE:
+            labels_by_origin[origin_id(r)].add(r.label)
+    groups: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    for oid in sorted(labels_by_origin):
+        groups[_group_key(labels_by_origin[oid], defect_labels)].append(oid)
+
+    rng = random.Random(seed)
+    assignment: dict[str, str] = {}
+    for key in sorted(groups):
+        ids = groups[key]
+        rng.shuffle(ids)
+        n = round(len(ids) * frac)
+        assignment.update(dict.fromkeys(ids[:n], "test_externo"))
+        assignment.update(dict.fromkeys(ids[n : 2 * n], "val_externo"))
+    for r in records:
+        if r.source != OWN_SOURCE:
+            r.split = assignment.get(origin_id(r), "train")
+    return records
+
+
 def summarize(records: list[Record]) -> dict[str, Counter]:
     summary: dict[str, Counter] = {s: Counter() for s in SPLITS}
     for r in records:
-        summary[r.split][r.label] += 1
+        summary.setdefault(r.split, Counter())[r.label] += 1
     return summary
 
 
@@ -68,9 +108,9 @@ def check_split(records: list[Record], labels: list[str]) -> tuple[list[str], li
     errors: list[str] = []
     warnings: list[str] = []
 
-    bad_external = [r.image_path for r in records if r.source != OWN_SOURCE and r.split != "train"]
+    bad_external = [r.image_path for r in records if r.source != OWN_SOURCE and r.split in ("val", "test")]
     if bad_external:
-        errors.append(f"{len(bad_external)} imagen(es) externas fuera de train (p. ej. {bad_external[0]})")
+        errors.append(f"{len(bad_external)} imagen(es) externas en val/test (p. ej. {bad_external[0]})")
 
     splits_by_id: dict[str, set[str]] = defaultdict(set)
     for r in records:

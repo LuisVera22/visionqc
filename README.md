@@ -1,7 +1,8 @@
 # VisionQC Panetones
 
 Detección de defectos en panetones (**ok · moho · deforme**) con visión por computadora.
-Este repo es el **MVP**: datos, entrenamiento y, en próximos pasos, la API serverless en AWS.
+Este repo es el **MVP**: datos, entrenamiento, API serverless en AWS y una pantalla web.
+**Para desplegar el piloto, sigue [docs/PILOTO.md](docs/PILOTO.md).**
 Ver la arquitectura en `docs/` del proyecto (`arquitectura-mvp-visionqc.drawio`).
 
 ## Estructura
@@ -9,6 +10,7 @@ Ver la arquitectura en `docs/` del proyecto (`arquitectura-mvp-visionqc.drawio`)
 ```
 configs/
   train.yaml               clases, split, modelo y etapas de entrenamiento
+  piloto.yaml              entrenamiento solo con pan público, mientras no haya fotos propias
   external_datasets.yaml   datasets públicos de Roboflow (solo para entrenamiento)
 data/                      NO se sube a git (solo la estructura de carpetas)
   raw/propia/<clase>/<ID_panetón>/*.jpg
@@ -20,13 +22,15 @@ src/visionqc/
   roboflow.py    descarga y adapta datasets de Roboflow
   preprocess.py  preprocesamiento único para evaluación e inferencia
   train.py       entrenamiento en dos etapas + export ONNX
+  inference.py   modelo ONNX y regla de decisión (la usan la API y `visionqc probar`)
   cli.py         comandos `visionqc ...`
+api/             FastAPI + ONNX Runtime para Lambda, y la pantalla web
+infra/           Terraform y desplegar.ps1
 tests/           pytest (no requiere torch)
 .github/workflows/ci.yml   lint + tests en cada push
 ```
 
-Próximos módulos (pasos 3 a 7 del plan): `api/` (FastAPI + ONNX en Lambda), `infra/` (Terraform),
-`edge/` (captura con OpenCV + dashboard Streamlit).
+Próximo módulo: `edge/` (captura con cámara fija y OpenCV).
 
 ## Instalación
 
@@ -91,7 +95,8 @@ Genera `data/catalog.csv` (una fila por imagen con `panetone_id`, `label`, `sour
 `captured_at`, `split`) y muestra cuántas fotos hay por clase y split.
 
 Reglas que aplica (y verifica):
-- **Externos solo en train.** Val y test son únicamente fotos propias de panetón.
+- **Externos nunca en val ni test.** Val y test son únicamente fotos propias de panetón. El piloto aparta
+  pan público en `val_externo` y `test_externo`, que se reportan por separado.
 - **Split por panetón**, estratificado por tipo de defecto.
 
 ### 4. Entrenamiento

@@ -49,3 +49,11 @@ def test_catalog_roundtrip(tmp_path, labels):
     records = scan_own_photos(tmp_path, labels)
     write_catalog(records, tmp_path / "catalog.csv")
     assert read_catalog(tmp_path / "catalog.csv") == records
+
+
+def test_heic_photos_are_reported(tmp_path, labels):
+    heic = tmp_path / "raw/propia/moho/P07/IMG_1.HEIC"
+    heic.parent.mkdir(parents=True)
+    heic.write_bytes(b"")
+    with pytest.raises(ValueError, match="1 foto\\(s\\) HEIC"):
+        scan_own_photos(tmp_path, labels)

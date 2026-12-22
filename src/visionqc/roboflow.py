@@ -82,6 +82,28 @@ def _parse_label_line(line: str) -> tuple[int, tuple[float, float, float, float]
     return cls, (min(xs), min(ys), max(xs), max(ys))
 
 
+def _contained(inner: tuple, outer: tuple) -> float:
+    """Fracción del área de `inner` que cae dentro de `outer`."""
+    w = min(inner[2], outer[2]) - max(inner[0], outer[0])
+    h = min(inner[3], outer[3]) - max(inner[1], outer[1])
+    area = (inner[2] - inner[0]) * (inner[3] - inner[1])
+    return max(w, 0.0) * max(h, 0.0) / area if area > 0 else 0.0
+
+
+def _resolve_overlaps(boxes: list[tuple[str, tuple]], rank: dict[str, int]) -> list[tuple[str, tuple]]:
+    """Si una caja contiene (50 % o más) otra de mayor prioridad, toma esa clase.
+
+    Pasa cuando el dataset etiqueta el pan entero como 'bread' y la mancha como 'mold': sin esto,
+    el recorte del pan entero se guardaría como ok aunque se le vea el moho.
+    """
+    worst = len(rank)
+    resolved = []
+    for label, box in boxes:
+        inside = [other for other, b in boxes if b is not box and _contained(b, box) >= 0.5]
+        resolved.append((min([label, *inside], key=lambda name: rank.get(name, worst)), box))
+    return resolved
+
+
 def _iter_samples(raw_dir: Path):
     """Pares (imagen, archivo de etiquetas) en train/valid/test del export YOLO."""
     for img in sorted(raw_dir.rglob("*")):
@@ -128,7 +150,7 @@ def adapt_yolo(
                 result.counts[label] += 1
                 continue
             width, height = im.size
-            for k, (label, (x0, y0, x1, y1)) in enumerate(boxes):
+            for k, (label, (x0, y0, x1, y1)) in enumerate(_resolve_overlaps(boxes, rank)):
                 bw, bh = (x1 - x0) * width, (y1 - y0) * height
                 left = max(0, int(x0 * width - pad * bw))
                 top = max(0, int(y0 * height - pad * bh))

@@ -1,0 +1,3 @@
+# Copia este archivo como piloto.tfvars (no se sube a git) y pon tus datos.
+cuenta_aws     = "000000000000"
+correo_alertas = "tu-correo@ejemplo.com"

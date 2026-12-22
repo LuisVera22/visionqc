@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VisionQC Panetones</title>
+<style>
+  :root { color-scheme: light dark;
+    --fondo: light-dark(#f6f4f0, #17150f); --caja: light-dark(#fff, #211e17);
+    --texto: light-dark(#26221a, #f1ede4); --suave: light-dark(#6a6354, #b0a893);
+    --borde: light-dark(#dfd9cc, #3a352a); --marca: light-dark(#8a4b12, #e3a35c); --sobre-marca: light-dark(#fff, #221503);
+    --ok: light-dark(#1f7a45, #6fd197); --moho: light-dark(#b3261e, #ff9d94); --revisar: light-dark(#8a5a00, #f2c14e); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 1.25rem; margin: 0; } h2 { font-size: 1rem; margin: 0 0 12px; }
+  .caja { background: var(--caja); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; }
+  .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); margin-bottom: 16px; }
+  label { display: block; font-size: .875rem; color: var(--suave); margin-bottom: 4px; }
+  input[type=text], input[type=password] { width: 100%; font: inherit; color: inherit; background: var(--fondo);
+    border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; }
+  button, .boton { font: inherit; margin: 0; font-weight: 600; min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--borde); background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
+  .principal { background: var(--marca); border-color: var(--marca); color: var(--sobre-marca); }
+  button:disabled, .ocupado .boton { opacity: .55; pointer-events: none; }
+  :focus-visible, .boton:focus-within { outline: 3px solid var(--marca); outline-offset: 2px; }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .fila > * { flex: 1 1 130px; }
+  .boton input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .suave { color: var(--suave); font-size: .875rem; margin: 8px 0 0; }
+  .aviso { border-left: 4px solid var(--revisar); margin-bottom: 16px; }
+  .aviso p { margin: 0; }
+  #foto { width: 100%; max-height: 320px; object-fit: contain; border-radius: 8px; background: var(--fondo); }
+  #veredicto { font-size: 1.5rem; font-weight: 700; margin: 12px 0 0; }
+  .ok { color: var(--ok); } .moho, .deforme { color: var(--moho); } .revisar { color: var(--revisar); }
+  .cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
+  .cifras dt { font-size: .8125rem; color: var(--suave); } .cifras dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--borde); }
+  li img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; flex: none; }
+  li div { min-width: 0; } li strong { display: block; } li span { font-size: .875rem; color: var(--suave); overflow-wrap: anywhere; }
+  #entrada { max-width: 380px; margin: 12vh auto 0; }
+  .error { color: var(--moho); font-weight: 600; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <form id="entrada" class="caja" hidden>
+    <h1>VisionQC Panetones</h1>
+    <p class="suave">Escribe la clave de acceso del piloto.</p>
+    <p><label for="clave">Clave de acceso</label><input id="clave" type="password" autocomplete="current-password" required></p>
+    <button class="principal">Entrar</button>
+    <p id="error-entrada" class="error" role="alert" hidden></p>
+  </form>
+
+  <div id="app" hidden>
+    <header><h1>VisionQC Panetones</h1><button id="salir" type="button">Salir</button></header>
+    <section class="caja aviso"><p id="ficha"></p></section>
+    <div class="cols">
+      <section class="caja" id="captura">
+        <h2>Inspeccionar un panetón</h2>
+        <label for="lote">Lote</label>
+        <input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off">
+        <div class="fila">
+          <label class="boton principal">Tomar foto<input id="camara" type="file" accept="image/*" capture="environment"></label>
+          <label class="boton">Elegir foto<input id="archivo" type="file" accept="image/*"></label>
+        </div>
+        <p class="suave">Quita la bolsa y acércate: la corona del panetón debe llenar la foto, con buena luz.</p>
+        <p id="estado" class="suave" role="status"></p>
+        <p id="error" class="error" role="alert" hidden></p>
+      </section>
+      <section class="caja" id="resultado" hidden>
+        <img id="foto" alt="Foto inspeccionada">
+        <p id="veredicto" role="status"></p>
+        <p id="detalle" class="suave"></p>
+        <p class="suave">¿Qué era en realidad?</p>
+        <div class="fila" id="revision">
+          <button type="button" data-etiqueta="ok">Sano</button>
+          <button type="button" data-etiqueta="moho">Con moho</button>
+        </div>
+      </section>
+      <section class="caja">
+        <h2 id="titulo-resumen">Resumen</h2>
+        <dl class="cifras">
+          <div><dt>Total</dt><dd id="n-total">0</dd></div>
+          <div><dt>Sin moho</dt><dd id="n-ok" class="ok">0</dd></div>
+          <div><dt>Con moho</dt><dd id="n-moho" class="moho">0</dd></div>
+          <div><dt>Revisar</dt><dd id="n-revisar" class="revisar">0</dd></div>
+        </dl>
+        <p id="aciertos" class="suave"></p>
+      </section>
+    </div>
+    <section class="caja">
+      <h2>Últimas inspecciones</h2>
+      <ul id="lista"></ul>
+      <p id="vacia" class="suave">Todavía no hay inspecciones. Toma la primera foto.</p>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const TEXTO = { ok: "Sin moho visible", moho: "Moho detectado", deforme: "Deforme", revisar: "Revisar a mano" };
+const REAL = { ok: "sano", moho: "con moho", deforme: "deforme" };
+let clave = sessionStorage.getItem("clave") || "", actual = null, espera = 0;
+
+async function api(ruta, opciones = {}) {
+  const r = await fetch(ruta, { ...opciones, headers: { ...opciones.headers, "x-clave": clave } });
+  const cuerpo = await r.json().catch(() => ({}));
+  if (r.status === 401) { salir(); throw new Error("Clave de acceso incorrecta."); }
+  if (!r.ok) throw new Error(typeof cuerpo.detail === "string" ? cuerpo.detail : "El servicio no respondió. Vuelve a intentar.");
+  return cuerpo;
+}
+function salir() {
+  sessionStorage.removeItem("clave"); clave = "";
+  $("app").hidden = true; $("entrada").hidden = false; $("clave").value = ""; $("clave").focus();
+}
+function mostrarError(id, e) {
+  const sinRed = e instanceof TypeError;
+  $(id).textContent = e ? (sinRed ? "No hay conexión con el servicio." : e.message) : ""; $(id).hidden = !e;
+}
+const pct = p => Math.round(p * 100) + " %";
+const consulta = extra => new URLSearchParams({ ...extra, ...($("lote").value.trim() && { lote: $("lote").value.trim() }) });
+
+function mostrarFicha(m) {
+  const origen = { pan_publico: "Aprendió y se midió con fotos públicas de pan, no de panetón",
+                   paneton: "Se midió con fotos de panetones que no vio al aprender", sin_medir: "Todavía no se ha medido" }[m.medido_con];
+  const cifra = m.recall_moho == null ? "" : `: detectó ${pct(m.recall_moho)} de los casos con moho en ${m.fotos_de_prueba} fotos de prueba`;
+  $("ficha").textContent = `Modelo de prueba. ${origen}${cifra}. No lo uses para decidir si un panetón se puede comer o vender.`;
+}
+async function refrescar() {
+  const turno = ++espera;
+  const [r, items] = await Promise.all([api("resumen?" + consulta()), api("resultados?" + consulta({ limite: 20 }))]);
+  if (turno !== espera) return;  // llegó una consulta más nueva
+  $("titulo-resumen").textContent = r.lote ? "Resumen del lote " + r.lote : "Resumen de todos los lotes";
+  $("n-total").textContent = r.total + (r.total >= r.tope ? "+" : "");
+  for (const k of ["ok", "moho", "revisar"]) $("n-" + k).textContent = r.por_resultado[k] || 0;
+  $("aciertos").textContent = r.confirmados
+    ? `Acertó en ${r.aciertos} de ${r.confirmados} que confirmaste. Moho que no vio: ${r.moho_no_visto} de ${r.moho_confirmado}.`
+    : "Confirma qué era cada panetón para medir los aciertos.";
+  $("vacia").hidden = items.length > 0;
+  $("lista").replaceChildren(...items.map(i => {
+    const li = document.createElement("li"), img = document.createElement("img"), div = document.createElement("div");
+    const t = document.createElement("strong"), d = document.createElement("span");
+    img.src = i.foto; img.alt = ""; img.loading = "lazy";
+    t.textContent = TEXTO[i.resultado]; t.className = i.resultado;
+    d.textContent = [i.lote, new Date(i.fecha).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" }),
+      "moho " + pct(i.probabilidades.moho), i.revision && "era " + REAL[i.revision]].filter(Boolean).join(" · ");
+    div.append(t, d); li.append(img, div); return li;
+  }));
+}
+// Se reduce en el celular: sube más rápido, corrige el giro y no envía la ubicación de la foto
+async function preparar(archivo) {
+  let bmp;
+  try { bmp = await createImageBitmap(archivo); }
+  catch { throw new Error("No pude abrir esa foto. Si es HEIC, conviértela a JPG."); }
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9));
+}
+function marcar(etiqueta) {
+  for (const b of $("revision").children) b.setAttribute("aria-pressed", b.dataset.etiqueta === etiqueta),
+    b.classList.toggle("principal", b.dataset.etiqueta === etiqueta);
+}
+async function inspeccionar(e) {
+  const archivo = e.target.files[0]; e.target.value = "";
+  if (!archivo) return;
+  mostrarError("error"); $("captura").classList.add("ocupado");
+  $("estado").textContent = "Analizando. La primera foto puede tardar varios segundos.";
+  try {
+    const foto = await preparar(archivo);
+    const r = await api("inspecciones?" + consulta(), { method: "POST", body: foto, headers: { "content-type": "image/jpeg" } });
+    actual = r.id;
+    URL.revokeObjectURL($("foto").src); $("foto").src = URL.createObjectURL(foto);
+    $("veredicto").textContent = TEXTO[r.resultado]; $("veredicto").className = r.resultado;
+    $("detalle").textContent = `Probabilidad de moho: ${pct(r.probabilidades.moho)} · Lote ${r.lote}`;
+    marcar(null); $("resultado").hidden = false;
+    await refrescar();
+  } catch (err) { mostrarError("error", err); }
+  finally { $("captura").classList.remove("ocupado"); $("estado").textContent = ""; }
+}
+async function entrar() {
+  mostrarFicha(await api("modelo"));
+  sessionStorage.setItem("clave", clave); $("entrada").hidden = true; $("app").hidden = false;
+  await refrescar();
+}
+$("camara").onchange = $("archivo").onchange = inspeccionar;
+$("lote").onchange = () => refrescar().catch(e => mostrarError("error", e));
+$("salir").onclick = salir;
+$("revision").onclick = async e => {
+  const etiqueta = e.target.dataset.etiqueta; if (!etiqueta || !actual) return;
+  try { await api(`inspecciones/${actual}/revision?etiqueta=${etiqueta}`, { method: "PUT" }); marcar(etiqueta); await refrescar(); }
+  catch (err) { mostrarError("error", err); }
+};
+$("entrada").onsubmit = e => {
+  e.preventDefault(); clave = $("clave").value.trim(); mostrarError("error-entrada");
+  entrar().catch(err => { $("entrada").hidden = false; $("app").hidden = true; mostrarError("error-entrada", err); });
+};
+if (clave) entrar().catch(e => { salir(); mostrarError("error-entrada", e); }); else $("entrada").hidden = false;
+</script>
+</body>
+</html>

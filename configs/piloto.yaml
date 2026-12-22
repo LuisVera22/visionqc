@@ -1,0 +1,37 @@
+# Configuración del PILOTO: solo pan público, porque aún no hay fotos propias etiquetadas.
+# Cuando las haya, usa train.yaml (es la configuración por defecto).
+#   visionqc --config configs/piloto.yaml catalogo
+#   visionqc --config configs/piloto.yaml entrenar
+labels: [ok, moho]                # sin "deforme": no hay ni una foto para aprenderlo
+defect_labels: [moho]
+
+data_root: data
+catalog: data/catalog.csv
+output_dir: runs
+
+split:
+  val_frac: 0.15
+  test_frac: 0.15
+  seed: 42
+  holdout_externo: 0.15           # aparta 15 % para elegir el modelo y 15 % para medirlo (pan, no panetón)
+
+model:
+  arch: mobilenet_v3_large
+  pretrained: true
+  image_size: 224
+
+train:
+  batch_size: 32
+  num_workers: 0
+  weight_decay: 0.0001
+  monitor: macro_f1
+
+stages:
+  - name: externo
+    sources: ["roboflow-*"]
+    epochs: 8
+    lr: 0.0005
+  - name: propio                  # si ya cargaste algunas fotos propias, también las aprovecha
+    sources: ["propia"]
+    epochs: 10
+    lr: 0.0002

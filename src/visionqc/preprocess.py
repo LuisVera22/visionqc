@@ -9,7 +9,7 @@ la imagen Docker de la API sea liviana.
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
@@ -18,7 +18,7 @@ RESIZE_RATIO = 1.14  # redimensiona el lado corto a size*1.14 y luego recorta el
 
 def preprocess(image: Image.Image, size: int = 224) -> np.ndarray:
     """PIL -> array float32 (3, size, size) normalizado como ImageNet."""
-    image = image.convert("RGB")
+    image = ImageOps.exif_transpose(image).convert("RGB")  # las fotos de celular vienen "giradas" en EXIF
     short = round(size * RESIZE_RATIO)
     w, h = image.size
     scale = short / min(w, h)

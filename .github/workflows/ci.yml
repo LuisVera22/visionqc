@@ -21,7 +21,7 @@ jobs:
 
       # Solo dependencias livianas: los tests no necesitan torch
       - name: Instalar
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,api]"
 
       - name: Lint
         run: ruff check .

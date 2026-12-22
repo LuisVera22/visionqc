@@ -1,0 +1,6 @@
+# Versiones fijas de la imagen de Lambda. boto3 ya viene en la imagen base de AWS.
+fastapi==0.168.4
+mangum==0.22.0
+numpy==2.5.3
+onnxruntime==1.29.0
+pillow==13.0.0

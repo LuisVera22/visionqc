@@ -14,7 +14,7 @@ def yolo_export(root):
     make_image(root / "train/images/a.jpg", size=(200, 100))
     (root / "train/labels").mkdir(parents=True)
     (root / "train/labels/a.txt").write_text(
-        "0 0.25 0.5 0.4 0.8\n"  # caja de pan sano
+        "0 0.7 0.5 0.4 0.8\n"  # caja de pan sano, aparte del moho
         "1 0.1 0.1 0.4 0.1 0.4 0.6 0.1 0.6\n"  # polígono de moho
         "2 0.8 0.5 0.1 0.1\n"  # clase sin mapear
     )
@@ -52,3 +52,21 @@ def test_full_mode_uses_defect_priority(tmp_path):
 
     assert dict(result.counts) == {"moho": 2}
     assert (out / "moho/a.jpg").exists() and not (out / "ok").exists()
+
+
+def test_healthy_box_around_mold_is_not_ok(tmp_path):
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    raw.mkdir()
+    (raw / "data.yaml").write_text("names: ['bread', 'mold_bread']\n")
+    make_image(raw / "train/images/c.jpg", size=(400, 200))
+    (raw / "train/labels").mkdir(parents=True)
+    (raw / "train/labels/c.txt").write_text(
+        "0 0.25 0.5 0.4 0.8\n"  # pan entero etiquetado como sano...
+        "1 0.25 0.5 0.1 0.2\n"  # ...con una mancha de moho adentro
+        "0 0.75 0.5 0.4 0.8\n"  # otro pan, este sí sano
+    )
+
+    adapt_yolo(raw, out, ds("crop"), PRIORITY)
+
+    assert sorted(p.name for p in (out / "moho").iterdir()) == ["c_0.jpg", "c_1.jpg"]
+    assert [p.name for p in (out / "ok").iterdir()] == ["c_2.jpg"]

@@ -21,6 +21,7 @@ from pathlib import Path
 from PIL import Image
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+UNSUPPORTED_EXTS = {".heic", ".heif"}  # formato por defecto del iPhone: Pillow no lo abre
 OWN_SOURCE = "propia"
 OWN_DIR = Path("raw") / OWN_SOURCE
 EXTERNAL_DIR = Path("external")
@@ -38,7 +39,7 @@ class Record:
     source: str  # "propia" o el nombre de la fuente externa
     license: str
     captured_at: str  # ISO 8601
-    split: str = ""  # train | val | test
+    split: str = ""  # train | val | test | val_externo | test_externo
 
 
 FIELDS = [f.name for f in fields(Record)]
@@ -72,6 +73,12 @@ def scan_own_photos(data_root: Path, labels: list[str]) -> list[Record]:
         if label_dir.name not in labels:
             problems.append(f"clase desconocida '{label_dir.name}' (válidas: {', '.join(labels)})")
             continue
+        heic = [p for p in label_dir.rglob("*") if p.suffix.lower() in UNSUPPORTED_EXTS]
+        if heic:
+            problems.append(
+                f"{len(heic)} foto(s) HEIC en {label_dir.relative_to(data_root).as_posix()}/: "
+                "conviértelas a JPG (en iPhone: Ajustes > Cámara > Formatos > Más compatible)"
+            )
         loose = [p.name for p in label_dir.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
         if loose:
             problems.append(

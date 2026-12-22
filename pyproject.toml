@@ -25,7 +25,9 @@ train = [
 ]
 # Descarga de datasets públicos desde Roboflow Universe
 roboflow = ["roboflow>=1.1"]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+# API del piloto en la PC (en Lambda se usa api/requirements.txt, con versiones fijas)
+api = ["fastapi>=0.115", "mangum>=0.19", "onnxruntime>=1.18", "uvicorn>=0.30"]
+dev = ["pytest>=8.0", "ruff>=0.6", "httpx>=0.27", "moto[dynamodb,s3]>=5.0"]
 
 [project.scripts]
 visionqc = "visionqc.cli:main"
@@ -43,3 +45,4 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

@@ -20,6 +20,14 @@ data/**
 runs/
 *.onnx
 *.pt
+api/pesos/*.json
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
 
 # Editor / SO
 .vscode/

@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import torch
 import yaml
-from PIL import Image
+from PIL import Image, ImageOps
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import models, transforms
@@ -44,7 +44,7 @@ class CatalogDataset(Dataset):
     def __getitem__(self, i: int):
         r = self.records[i]
         with Image.open(self.data_root / r.image_path) as im:
-            x = self.transform(im.convert("RGB"))
+            x = self.transform(ImageOps.exif_transpose(im).convert("RGB"))
         return x, self.index[r.label]
 
 
@@ -183,6 +183,8 @@ def train(cfg: dict, epochs_override: int | None = None, pretrained: bool = True
     use_weights = pretrained and cfg["model"]["pretrained"]
     model = build_model(cfg["model"]["arch"], len(labels), use_weights).to(device)
     val = [r for r in records if r.split == "val"]
+    if not val:  # piloto sin fotos propias: el mejor modelo se elige con pan público apartado
+        val = [r for r in records if r.split == "val_externo"]
     test = [r for r in records if r.split == "test"]
     val_loader = _loader(val, data_root, labels, eval_transform(size), tc, shuffle=False)
     best_path, best_score, history = run_dir / "model.pt", -1.0, []
@@ -246,6 +248,12 @@ def train(cfg: dict, epochs_override: int | None = None, pretrained: bool = True
         print(f"\nTEST ({len(test)} imágenes): {_fmt(results['test'], labels)}")
     else:
         print("\nSin split de test: aún no hay suficientes panetones propios.")
+    test_ext = [r for r in records if r.split == "test_externo"]
+    if test_ext:
+        ext_loader = _loader(test_ext, data_root, labels, eval_transform(size), tc, shuffle=False)
+        results["test_externo"] = evaluate(model, ext_loader, device, labels)
+        print(f"TEST EXTERNO, pan público y no panetón ({len(test_ext)} imágenes): "
+              f"{_fmt(results['test_externo'], labels)}")
 
     model = model.cpu()
     export_onnx(model, size, run_dir / "model.onnx")

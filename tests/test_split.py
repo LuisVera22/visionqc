@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 from visionqc.catalog import Record
-from visionqc.split import assign_splits, check_split
+from visionqc.split import assign_splits, check_split, hold_out_external, origin_id
 
 DEFECTS = ["moho", "deforme"]
 
@@ -64,3 +64,26 @@ def test_check_split_detects_leakage_and_few_panetones(labels):
     errors, warnings = check_split(records, labels)
     assert any("P01" in e for e in errors)
     assert any("deforme" in w for w in warnings)
+
+
+def test_external_holdout_keeps_copies_together_and_out_of_test():
+    records = own("P01", "ok")
+    for label in ("ok", "moho"):
+        for i in range(20):
+            for copy in ("aa1", "bb2"):  # Roboflow exporta copias aumentadas de la misma foto
+                name = f"foto{i}_jpg.rf.{copy}_0.jpg"
+                path = f"external/rf/{label}/{name}"
+                records.append(Record(path, "", label, "roboflow-x", "CC BY 4.0", ""))
+    assign_splits(records, 0.15, 0.15, seed=1, defect_labels=DEFECTS)
+
+    hold_out_external(records, 0.2, seed=1, defect_labels=DEFECTS)
+
+    ext = [r for r in records if r.source != "propia"]
+    splits = defaultdict(set)
+    for r in ext:
+        splits[origin_id(r)].add(r.split)
+    assert all(len(s) == 1 for s in splits.values())
+    assert {r.split for r in ext} == {"train", "val_externo", "test_externo"}
+    assert {r.label for r in ext if r.split == "test_externo"} == {"ok", "moho"}
+    errors, _ = check_split(records, ["ok", "moho"])
+    assert errors == []  # val y test siguen siendo solo de fotos propias

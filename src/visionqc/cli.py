@@ -1,16 +1,18 @@
-"""Línea de comandos: `visionqc externos | catalogo | entrenar`."""
+"""Línea de comandos: `visionqc externos | catalogo | entrenar | probar | publicar`."""
 
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
 import yaml
+from PIL import Image, ImageOps
 
 from visionqc import catalog as cat
 from visionqc import roboflow as rf
-from visionqc.split import assign_splits, check_split, summarize
+from visionqc.split import assign_splits, check_split, hold_out_external, summarize
 
 
 def _load_train_config(path: str) -> dict:
@@ -47,6 +49,8 @@ def cmd_catalogo(args: argparse.Namespace) -> int:
         return 1
     s = cfg["split"]
     assign_splits(records, s["val_frac"], s["test_frac"], s["seed"], cfg["defect_labels"])
+    if s.get("holdout_externo"):
+        hold_out_external(records, s["holdout_externo"], s["seed"], cfg["defect_labels"])
     errors, warnings = check_split(records, labels)
     cat.write_catalog(records, Path(cfg["catalog"]))
 
@@ -55,9 +59,9 @@ def cmd_catalogo(args: argparse.Namespace) -> int:
     print(f"Catálogo: {cfg['catalog']}  ·  {len(records)} imágenes  ·  {len(own)} panetones propios")
     print(f"Fuentes: {', '.join(sources)}\n")
     summary = summarize(records)
-    print(f"{'split':<7}" + "".join(f"{lbl:>10}" for lbl in labels))
+    print(f"{'split':<13}" + "".join(f"{lbl:>10}" for lbl in labels))
     for split, counts in summary.items():
-        print(f"{split:<7}" + "".join(f"{counts[lbl]:>10}" for lbl in labels))
+        print(f"{split:<13}" + "".join(f"{counts[lbl]:>10}" for lbl in labels))
     for w in warnings:
         print(f"AVISO: {w}")
     for e in errors:
@@ -74,6 +78,51 @@ def cmd_entrenar(args: argparse.Namespace) -> int:
     cfg = _load_train_config(args.config)
     run_dir = train(cfg, epochs_override=args.epocas, pretrained=not args.sin_pesos)
     print(f"\nListo: {run_dir}")
+    return 0
+
+
+def _ultima_corrida(cfg: dict) -> Path:
+    corridas = sorted(Path(cfg["output_dir"]).glob("*/model.onnx"))
+    if not corridas:
+        raise SystemExit("No hay modelos en runs/: corre `visionqc entrenar` primero.")
+    return corridas[-1].parent
+
+
+def cmd_probar(args: argparse.Namespace) -> int:
+    """Clasifica las fotos de una carpeta con la misma regla que usa la API."""
+    from visionqc.inference import Clasificador, Umbrales, decidir
+
+    run = Path(args.corrida) if args.corrida else _ultima_corrida(_load_train_config(args.config))
+    clf = Clasificador(run)
+    fotos = [p for p in sorted(Path(args.carpeta).rglob("*")) if p.suffix.lower() in cat.IMAGE_EXTS]
+    if not fotos:
+        print(f"No hay fotos en {args.carpeta}")
+        return 1
+    print(f"Modelo: {run}")
+    for foto in fotos:
+        with Image.open(foto) as im:
+            p = clf.probabilidades(ImageOps.exif_transpose(im))
+        detalle = " · ".join(f"{k} {v:.0%}" for k, v in p.items())
+        print(f"{decidir(p, Umbrales()):<9}{detalle:<32}{foto.relative_to(args.carpeta)}")
+    return 0
+
+
+def cmd_publicar(args: argparse.Namespace) -> int:
+    """Copia el modelo elegido a api/pesos/, de donde lo toma la imagen Docker."""
+    from visionqc.inference import Clasificador
+
+    run = Path(args.corrida) if args.corrida else _ultima_corrida(_load_train_config(args.config))
+    ficha = Clasificador(run).ficha
+    if ficha["medido_con"] == "sin_medir" or ficha["recall_moho"] is None:
+        print(f"ERROR: {run} no tiene medición de moho en metrics.json; no se publica un modelo sin medir.")
+        return 1
+    destino = Path(args.destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    for nombre in ("model.onnx", "labels.json", "metrics.json"):
+        shutil.copy2(run / nombre, destino / nombre)
+    print(f"Copiado {run} -> {destino}")
+    print(f"Medido con {ficha['medido_con']} ({ficha['fotos_de_prueba']} fotos): "
+          f"recall de moho {ficha['recall_moho']:.0%}, precisión {ficha['precision_moho']:.0%}")
     return 0
 
 
@@ -99,6 +148,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--epocas", type=int, help="fuerza N épocas por etapa (útil para pruebas rápidas)")
     p.add_argument("--sin-pesos", action="store_true", help="no descarga pesos de ImageNet (pruebas)")
     p.set_defaults(func=cmd_entrenar)
+
+    p = sub.add_parser("probar", help="Clasifica las fotos de una carpeta con un modelo ya entrenado")
+    p.add_argument("carpeta")
+    p.add_argument("--corrida", help="carpeta runs/<fecha-hora> (por defecto la última)")
+    p.set_defaults(func=cmd_probar)
+
+    p = sub.add_parser("publicar", help="Copia el modelo elegido a api/pesos/ para desplegarlo")
+    p.add_argument("--corrida", help="carpeta runs/<fecha-hora> (por defecto la última)")
+    p.add_argument("--destino", default="api/pesos")
+    p.set_defaults(func=cmd_publicar)
 
     args = parser.parse_args(argv)
     return args.func(args)
