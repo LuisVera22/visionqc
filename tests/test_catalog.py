@@ -57,3 +57,12 @@ def test_heic_photos_are_reported(tmp_path, labels):
     heic.write_bytes(b"")
     with pytest.raises(ValueError, match="1 foto\\(s\\) HEIC"):
         scan_own_photos(tmp_path, labels)
+
+
+def test_empty_folder_of_unused_class_is_ignored(tmp_path):
+    make_image(tmp_path / "raw/propia/ok/P01/a.jpg")
+    (tmp_path / "raw/propia/deforme").mkdir()
+    assert len(scan_own_photos(tmp_path, ["ok", "moho"])) == 1
+    make_image(tmp_path / "raw/propia/deforme/P02/b.jpg")
+    with pytest.raises(ValueError, match="clase desconocida 'deforme'"):
+        scan_own_photos(tmp_path, ["ok", "moho"])

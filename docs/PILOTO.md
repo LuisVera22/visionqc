@@ -52,16 +52,21 @@ para la demo si algo falla en AWS.
 
 ## 3. Desplegar
 
-Necesitas Docker Desktop abierto, Terraform (`winget install -e --id Hashicorp.Terraform`) y la AWS CLI con
-la sesión de la cuenta elegida (`aws sts get-caller-identity`).
+Va en tu cuenta personal de AWS. Necesitas Docker Desktop abierto, Terraform
+(`winget install -e --id Hashicorp.Terraform`) y la AWS CLI 2.32 o más nueva (`aws --version`).
+
+Usa un perfil aparte, `personal`, para no mezclarla con otras cuentas ni con las credenciales de DynamoDB local.
+Se abre el navegador: revisa que la sesión sea la de tu cuenta personal.
 
 ```powershell
+aws login --profile personal
+aws sts get-caller-identity --profile personal                # "Account" es tu número de cuenta
 Copy-Item infra\piloto.tfvars.example infra\piloto.tfvars     # pon tu número de cuenta y tu correo
 .\infra\desplegar.ps1
 terraform -chdir=infra output -raw clave_acceso
 ```
 
-El script muestra el plan de Terraform dos veces y espera tu `yes`. Al final comprueba que la API responda
+El script se detiene si la sesión no es de la cuenta que pusiste en `piloto.tfvars`. Muestra el plan de Terraform dos veces y espera tu `yes`. Al final comprueba que la API responda
 y te da la dirección. La primera foto tras un rato sin uso tarda más, porque Lambda carga el modelo: antes de
 la demo, envía una.
 
@@ -88,8 +93,15 @@ aproximadas.
 La alerta avisa por correo al 50 % y al 100 % de US$ 20 del gasto **de toda la cuenta**. No corta el
 servicio.
 
-Para borrar todo: `terraform -chdir=infra destroy -var-file=piloto.tfvars -var=etiqueta_imagen=x`. Si hay
-fotos guardadas, se detiene y las conserva, salvo que agregues `-var=borrar_fotos_al_destruir=true`.
+Para borrar todo:
+
+```powershell
+aws configure export-credentials --profile personal --format powershell | Out-String | Invoke-Expression
+terraform -chdir=infra destroy -var-file=piloto.tfvars -var=etiqueta_imagen=x
+```
+
+Si hay fotos guardadas, se detiene y las conserva. Para borrarlas también, antes de `destroy` corre
+`terraform -chdir=infra apply` con las mismas opciones y `-var=borrar_fotos_al_destruir=true`.
 
 ## Fuera del piloto, y por qué
 

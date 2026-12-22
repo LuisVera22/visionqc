@@ -71,6 +71,8 @@ def scan_own_photos(data_root: Path, labels: list[str]) -> list[Record]:
     problems: list[str] = []
     for label_dir in sorted(p for p in own_dir.iterdir() if p.is_dir()):
         if label_dir.name not in labels:
+            if not _images(label_dir):  # p. ej. deforme/ vacía con piloto.yaml, que no usa esa clase
+                continue
             problems.append(f"clase desconocida '{label_dir.name}' (válidas: {', '.join(labels)})")
             continue
         heic = [p for p in label_dir.rglob("*") if p.suffix.lower() in UNSUPPORTED_EXTS]

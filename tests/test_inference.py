@@ -35,10 +35,13 @@ def test_classifier_runs_onnx_and_reports_what_it_was_measured_with(tmp_path):
     assert (clf.ficha["fotos_de_prueba"], clf.ficha["recall_moho"]) == (20, 0.9)
 
 
-def test_publish_refuses_unmeasured_model(tmp_path, capsys):
+def test_publish_refuses_unmeasured_or_useless_model(tmp_path, capsys):
     destino = tmp_path / "pesos"
     args = ["--config", "x", "publicar", "--destino", str(destino), "--corrida"]
     assert main([*args, str(escribir(tmp_path / "sin", {"history": []}))]) == 1
+    todo_ok = {"test_externo": {"per_class": {"moho": {"recall": 0.0, "precision": 0.0}},
+                                "confusion_matrix": [[9, 0], [9, 0]]}}
+    assert main([*args, str(escribir(tmp_path / "malo", todo_ok))]) == 1
     assert not destino.exists()
     assert main([*args, str(escribir(tmp_path / "con", EXTERNO))]) == 0
     assert sorted(p.name for p in destino.iterdir()) == ["labels.json", "metrics.json", "model.onnx"]

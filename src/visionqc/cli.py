@@ -116,6 +116,10 @@ def cmd_publicar(args: argparse.Namespace) -> int:
     if ficha["medido_con"] == "sin_medir" or ficha["recall_moho"] is None:
         print(f"ERROR: {run} no tiene medición de moho en metrics.json; no se publica un modelo sin medir.")
         return 1
+    if min(ficha["recall_moho"], ficha["precision_moho"]) < 0.6:
+        print(f"ERROR: recall de moho {ficha['recall_moho']:.0%} y precisión {ficha['precision_moho']:.0%}: "
+              "casi no distingue moho. Revisa los datos y vuelve a entrenar.")
+        return 1
     destino = Path(args.destino)
     destino.mkdir(parents=True, exist_ok=True)
     for nombre in ("model.onnx", "labels.json", "metrics.json"):

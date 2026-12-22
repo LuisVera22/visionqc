@@ -92,9 +92,15 @@ resource "aws_dynamodb_table" "inspecciones" {
   }
   global_secondary_index {
     name            = "por_lote"
-    hash_key        = "lote"
-    range_key       = "id"
     projection_type = "ALL"
+    key_schema {
+      attribute_name = "lote"
+      key_type       = "HASH"
+    }
+    key_schema {
+      attribute_name = "id"
+      key_type       = "RANGE"
+    }
   }
 }
 
