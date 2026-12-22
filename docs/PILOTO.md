@@ -68,7 +68,7 @@ Abre http://127.0.0.1:8000 y entra con `prueba`. Aquí el historial vive en memo
 ## Qué crea y cuánto cuesta
 
 **Entrenamiento** (`entrenar`): CodeBuild de 8 vCPU, que se apaga solo al terminar o a los 60 minutos, un bucket
-S3, un repositorio ECR y un rol de IAM. Unos US$ 0.02 por minuto (tarifa por confirmar en tu factura): cerca de
+S3, un repositorio ECR y un rol de IAM. Unos US$ 0.02 por minuto: cerca de
 US$ 0.50 por corrida y US$ 1.20 como tope.
 
 **Piloto** (`desplegar`): Lambda (2 GB), API Gateway HTTP, S3 privado, DynamoDB bajo demanda, CloudWatch Logs
