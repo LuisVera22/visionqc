@@ -22,13 +22,15 @@ model:
 
 train:
   batch_size: 32
-  num_workers: 0
+  num_workers: 4                  # preparar las fotos en paralelo: en CodeBuild hay 8 vCPU
+  max_minutos: 25                 # corta aquí y se queda con la mejor época: el trabajo tiene límite de tiempo
   weight_decay: 0.0001
   monitor: macro_f1
 
 stages:
   - name: externo
     sources: ["roboflow-*"]
+    max_por_clase: 2400           # las fuentes traen casi cuatro veces más moho que pan sano
     epochs: 8
     lr: 0.0005
   - name: propio                  # si ya cargaste algunas fotos propias, también las aprovecha

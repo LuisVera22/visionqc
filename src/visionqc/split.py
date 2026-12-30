@@ -137,3 +137,18 @@ def check_split(records: list[Record], labels: list[str]) -> tuple[list[str], li
         if missing:
             warnings.append(f"{split} no tiene fotos de: {', '.join(missing)}")
     return errors, warnings
+
+
+def limitar_por_clase(records: list, maximo: int | None, seed: int) -> list:
+    """Deja como mucho `maximo` imágenes por clase, elegidas al azar y siempre las mismas para esa semilla.
+
+    Los datasets públicos traen muchos recortes parecidos de la clase más numerosa: usarlos todos alarga
+    el entrenamiento y lo desbalancea.
+    """
+    if not maximo:
+        return records
+    por_clase: dict[str, list] = {}
+    for r in records:
+        por_clase.setdefault(r.label, []).append(r)
+    azar = random.Random(seed)
+    return [r for grupo in por_clase.values() for r in azar.sample(grupo, min(maximo, len(grupo)))]

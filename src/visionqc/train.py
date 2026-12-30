@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -25,6 +27,7 @@ from torchvision import models, transforms
 
 from visionqc.catalog import Record, read_catalog
 from visionqc.preprocess import IMAGENET_MEAN, IMAGENET_STD, RESIZE_RATIO, preprocess
+from visionqc.split import limitar_por_clase
 
 ARCHS = {
     "mobilenet_v3_small": models.mobilenet_v3_small,
@@ -165,7 +168,7 @@ def _loader(records, data_root, labels, transform, tc, shuffle):
         CatalogDataset(records, data_root, labels, transform),
         batch_size=tc["batch_size"],
         shuffle=shuffle,
-        num_workers=tc["num_workers"],
+        num_workers=0 if sys.platform == "win32" else tc["num_workers"],  # en Windows no arranca
     )
 
 
@@ -187,6 +190,7 @@ def train(cfg: dict, epochs_override: int | None = None, pretrained: bool = True
         val = [r for r in records if r.split == "val_externo"]
     test = [r for r in records if r.split == "test"]
     val_loader = _loader(val, data_root, labels, eval_transform(size), tc, shuffle=False)
+    inicio = time.monotonic()
     best_path, best_score, history = run_dir / "model.pt", -1.0, []
 
     for stage in cfg["stages"]:
@@ -194,6 +198,7 @@ def train(cfg: dict, epochs_override: int | None = None, pretrained: bool = True
             r for r in records
             if r.split == "train" and any(fnmatch.fnmatch(r.source, p) for p in stage["sources"])
         ]
+        stage_train = limitar_por_clase(stage_train, stage.get("max_por_clase"), cfg["split"]["seed"])
         if not stage_train:
             print(f"== Etapa '{stage['name']}': sin imágenes para {stage['sources']}, se salta")
             continue
@@ -233,7 +238,11 @@ def train(cfg: dict, epochs_override: int | None = None, pretrained: bool = True
                     torch.save(model.state_dict(), best_path)
                     line += "  *"
             history.append(entry)
-            print(line)
+            print(line, flush=True)
+            minutos = (time.monotonic() - inicio) / 60
+            if minutos >= tc.get("max_minutos", float("inf")):  # queda lo mejor hasta aquí
+                print(f"   Tope de tiempo: {minutos:.0f} min. Se sigue con la mejor época.")
+                break
 
     if not history:
         raise RuntimeError("No hay imágenes de entrenamiento: corre `visionqc catalogo` primero.")

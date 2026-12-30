@@ -4,6 +4,7 @@
 #   MODO=imagen    reutiliza el modelo de CORRIDA y solo construye la imagen
 #   MODO=sin_modelo  construye la imagen sin modelo: las pantallas funcionan y nadie da veredictos
 set -euo pipefail
+export PYTHONUNBUFFERED=1 # que el avance se vea en los registros mientras corre
 
 SIN_MODELO=0
 CONFIG=(--config configs/piloto.yaml)

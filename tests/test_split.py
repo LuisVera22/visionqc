@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 from visionqc.catalog import Record
-from visionqc.split import assign_splits, check_split, hold_out_external, origin_id
+from visionqc.split import assign_splits, check_split, hold_out_external, limitar_por_clase, origin_id
 
 DEFECTS = ["moho", "deforme"]
 
@@ -87,3 +87,11 @@ def test_external_holdout_keeps_copies_together_and_out_of_test():
     assert {r.label for r in ext if r.split == "test_externo"} == {"ok", "moho"}
     errors, _ = check_split(records, ["ok", "moho"])
     assert errors == []  # val y test siguen siendo solo de fotos propias
+
+
+def test_class_cap_is_balanced_and_repeatable():
+    records = own("P01", "ok", 5) + own("P02", "moho", 40)
+    elegidos = limitar_por_clase(records, 10, seed=1)
+    assert sum(r.label == "ok" for r in elegidos) == 5 and sum(r.label == "moho" for r in elegidos) == 10
+    assert elegidos == limitar_por_clase(records, 10, seed=1)
+    assert limitar_por_clase(records, None, seed=1) == records
