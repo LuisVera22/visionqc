@@ -440,3 +440,7 @@ def handler(evento: dict, contexto) -> dict:
     if "connectionId" in evento.get("requestContext", {}):  # viene del WebSocket
         return avisos().atender(evento)
     return http(evento, contexto)
+
+
+if os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+    clasificador()  # se carga al arrancar: así la primera foto no espera a que se lea el modelo
