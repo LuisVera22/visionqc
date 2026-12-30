@@ -35,6 +35,34 @@ def es_alerta(item: dict) -> bool:
     return item["resultado"] not in ("ok", SIN_MODELO) or item.get("revision") not in (None, "ok")
 
 
+def acciones(item: dict) -> list[dict]:
+    """Lo que hicieron las personas, en orden. Las primeras inspecciones solo guardaban la revisión."""
+    if "acciones" in item:
+        return item["acciones"]
+    return [{"que": item["revision"], "fecha": ""}] if item.get("revision") else []
+
+
+def estado_alerta(item: dict) -> str | None:
+    """nueva, reconocida, resuelta o falsa_alarma. None si no es una alerta."""
+    if not es_alerta(item):
+        return None
+    actual = "nueva"
+    for a in acciones(item):
+        if a["que"] in ("ok", "falsa_alarma"):
+            actual = "falsa_alarma"
+        elif a["que"] in ("moho", "deforme"):  # confirmar el defecto no cierra la alerta: falta separarlo
+            actual = "resuelta" if actual == "resuelta" else "reconocida"
+        else:
+            actual = a["que"]
+    return actual
+
+
+def abiertas(items: list[dict]) -> list[dict]:
+    """Primero las que nadie ha visto."""
+    pendientes = [i for i in items if estado_alerta(i) in ("nueva", "reconocida")]
+    return sorted(pendientes, key=lambda i: estado_alerta(i) != "nueva")
+
+
 def indicadores(items: list[dict], por: str, minutos_utc: int) -> dict:
     niveles = [NIVELES.index(r) for r in map(riesgo, items) if r]
     juzgados = [i for i in items if i.get("revision") and i["resultado"] not in SIN_VEREDICTO]
@@ -47,7 +75,8 @@ def indicadores(items: list[dict], por: str, minutos_utc: int) -> dict:
         "total": len(items),
         "por_estado": dict(Counter(map(estado, items))),
         "alertas": len(alertas),
-        "alertas_activas": sum("revision" not in i for i in alertas),
+        "alertas_activas": len(abiertas(items)),
+        "alertas_por_estado": dict(Counter(map(estado_alerta, alertas))),
         "riesgo_promedio": NIVELES[int(sum(niveles) / len(niveles) + 0.5)] if niveles else None,
         "con_veredicto": len(niveles),
         "ms_promedio": round(sum(analizados) / len(analizados)) if analizados else None,

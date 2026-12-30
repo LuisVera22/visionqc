@@ -24,6 +24,8 @@
   .tabla { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
   th { text-align: left; font-size: .8125rem; font-weight: 600; color: var(--suave); } th, td { padding: 8px 12px 8px 0; border-top: 1px solid var(--borde); white-space: nowrap; }
   thead th { border-top: 0; } td img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; display: block; }
+  #alertas { list-style: none; margin: 0; padding: 0; } #alertas li { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--borde); } #alertas li:first-child { border-top: 0; padding-top: 0; }
+  #alertas img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; } #alertas .que { flex: 1 1 220px; min-width: 0; } #alertas strong { display: block; } #alertas .fila { margin: 0; flex: 1 1 300px; }
   td button { min-height: 36px; padding: 6px 12px; font-size: .875rem; }
   @media (max-width: 520px) { #ultima { grid-template-columns: 1fr; } .filtros > div { width: auto; flex: 1 1 130px; } }
 </style>
@@ -45,6 +47,7 @@
     </header>
     <section class="caja aviso"><p id="ficha"></p></section>
     <p id="error" class="error" role="alert" hidden></p>
+    <p id="error-accion" class="error" role="alert" hidden></p>
 
     <div class="rejilla r4">
       <div class="caja dato"><p class="rotulo">Muestras inspeccionadas</p><p class="valor" id="n-total">0</p><p class="nota" id="nota-total"></p></div>
@@ -77,13 +80,19 @@
     <div class="rejilla r4">
       <div class="caja dato"><p class="rotulo">Tiempo promedio de análisis</p><p class="valor" id="tiempo">—</p><p class="nota">En el servidor, sin contar el envío</p></div>
       <div class="caja dato"><p class="rotulo">Nivel de riesgo promedio</p><p class="valor"><span class="chapa"><span id="r-punto" class="punto"></span><span id="riesgo">—</span></span></p><p class="nota" id="nota-riesgo"></p></div>
-      <div class="caja dato"><p class="rotulo">Alertas por atender</p><p class="valor" id="activas">0</p><p class="nota" id="nota-alertas"></p></div>
+      <div class="caja dato"><p class="rotulo">Alertas abiertas</p><p class="valor" id="activas">0</p><p class="nota" id="nota-alertas"></p></div>
     </div>
+
+    <section class="caja" style="margin-bottom:12px">
+      <h2>Alertas abiertas</h2>
+      <ul id="alertas"></ul>
+      <p id="sin-alertas" class="suave" style="margin:0">No hay alertas abiertas en este periodo.</p>
+    </section>
 
     <section class="caja">
       <h2>Historial y trazabilidad</h2>
       <div class="tabla"><table>
-        <thead><tr><th>Foto</th><th>Hora</th><th>Lote</th><th>Cámara</th><th>Modelo</th><th>Riesgo</th><th>Persona</th></tr></thead>
+        <thead><tr><th>Foto</th><th>Hora</th><th>Lote</th><th>Cámara</th><th>Modelo</th><th>Riesgo</th><th>Persona</th><th>Alerta</th></tr></thead>
         <tbody id="historial"></tbody>
       </table></div>
       <p class="suave" id="nota-historial"></p>
@@ -93,10 +102,12 @@
 <script>
 {{comun.js}}
 const CADA = 4000, CADA_QUIETO = 15000, QUIETO = 120000;  // tras 2 minutos sin novedades consulta menos: baja el gasto
+const CADA_EN_VIVO = 60000;  // con WebSocket solo se comprueba de vez en cuando, por si se perdió un aviso
 const RIESGO = { bajo: "Riesgo bajo", medio: "Riesgo medio", alto: "Riesgo alto" };
 const GRUPOS = [["ok", "Conformes"], ["moho", "Con moho"], ["deforme", "Deformes"], ["revisar", "Por revisar"], ["sin_modelo", "Sin veredicto"]];
+const ALERTA = { nueva: "Nueva", reconocida: "Reconocida", resuelta: "Resuelta", falsa_alarma: "Falsa alarma" };
 const COLOR = { ok: "--ok", moho: "--moho", deforme: "--serie", revisar: "--revisar", sin_modelo: "--nada" };
-let huella = "", primera = null, reloj = 0, turno = 0, novedad = Date.now(), consultado = 0;
+let huella = "", primera = null, reloj = 0, turno = 0, novedad = Date.now(), consultado = 0, relojAccion = 0;
 
 const crear = (etiqueta, texto, clase) => Object.assign(document.createElement(etiqueta), { textContent: texto ?? "", className: clase ?? "" });
 function consulta() {
@@ -113,7 +124,7 @@ async function refrescar() {
   try {
     const t = await api("tablero?" + q);
     if (mio !== turno) return;
-    mostrarError("error"); $("luz").className = "punto ok"; $("conexion").textContent = "En vivo · actualizado " + new Date().toLocaleTimeString("es-PE");
+    mostrarError("error"); $("luz").className = "punto ok"; $("conexion").textContent = (canal.vivo ? "En vivo" : "Consultando cada pocos segundos") + " · actualizado " + new Date().toLocaleTimeString("es-PE");
     pintar(t);
   } catch (e) {
     if (mio !== turno) return;
@@ -123,8 +134,8 @@ async function refrescar() {
 // Si nada cambió no se redibuja: las fotos no parpadean ni se vuelven a descargar
 function pintar(t) {
   $("camaras").textContent = t.camaras.length
-    ? t.camaras.map(c => `${c.nombre}: ${c.activa ? "activa" : "sin señal desde " + hora(c.visto, true)}`).join(" · ") : "Ninguna cámara encendida todavía";
-  const nueva = JSON.stringify([t.total, t.serie, t.ultimas.map(i => [i.id, i.revision]), t.por_estado]);
+    ? t.camaras.map(c => `${c.nombre}: ${c.activa ? "activa" : "sin señal desde " + hora(c.visto, true)}${c.pendientes ? `, ${c.pendientes} por enviar` : ""}`).join(" · ") : "Ninguna cámara encendida todavía";
+  const nueva = JSON.stringify([t.total, t.serie, t.ultimas.map(i => [i.id, i.version, i.revision]), t.abiertas.map(i => [i.id, i.version]), t.por_estado]);
   if (nueva === huella) return;
   huella = nueva; novedad = Date.now();
   const n = k => t.por_estado[k] || 0, de = k => t.total ? pct(n(k) / t.total) + " del total" : "Sin inspecciones";
@@ -136,8 +147,8 @@ function pintar(t) {
   $("tiempo").textContent = t.ms_promedio == null ? "—" : (t.ms_promedio / 1000).toFixed(t.ms_promedio < 1000 ? 2 : 1) + " s";
   $("riesgo").textContent = t.riesgo_promedio ? t.riesgo_promedio.toUpperCase() : "—"; $("r-punto").className = "punto " + (t.riesgo_promedio || "");
   $("nota-riesgo").textContent = t.con_veredicto ? `Promedio de ${t.con_veredicto} con veredicto` : "Aún sin veredictos";
-  $("activas").textContent = t.alertas_activas; $("nota-alertas").textContent = `${t.alertas} en el periodo`;
-  distribuir(t); columnas(t.serie); historial(t.ultimas);
+  $("activas").textContent = t.alertas_activas; $("nota-alertas").textContent = `Sin ver: ${t.alertas_por_estado.nueva || 0} · En el periodo: ${t.alertas}`;
+  distribuir(t); columnas(t.serie); historial(t.ultimas); alertas(t);
   $("nota-historial").textContent = t.total > t.ultimas.length ? `Se ven las últimas ${t.ultimas.length}. El reporte trae todas las del periodo.` : "";
   ultima(t.ultimas[0]);
 }
@@ -183,11 +194,27 @@ function historial(items) {
     img.src = i.foto; img.alt = ""; img.loading = "lazy"; foto.append(img); nivel.append(chapaRiesgo(i));
     if (i.revision) persona.textContent = "Era " + REAL[i.revision];
     else for (const [e, texto] of [["ok", "Sano"], ["moho", "Con moho"]]) {
-      const b = crear("button", texto); b.type = "button"; b.dataset.etiqueta = e; b.dataset.id = i.id; persona.append(b, " ");
+      const b = crear("button", texto); b.type = "button"; b.dataset.etiqueta = e; b.dataset.id = i.id; b.dataset.version = i.version; persona.append(b, " ");
     }
     const prob = "moho" in i.probabilidades ? ` (moho ${pct(i.probabilidades.moho)})` : "";
-    tr.append(foto, crear("td", hora(i.fecha)), crear("td", i.lote), crear("td", i.camara || ""), crear("td", TEXTO[i.resultado] + prob), nivel, persona);
+    tr.append(foto, crear("td", hora(i.fecha)), crear("td", i.lote), crear("td", i.camara || ""), crear("td", TEXTO[i.resultado] + prob), nivel, persona, crear("td", i.estado_alerta ? ALERTA[i.estado_alerta] + desdeCuando(i) : ""));
     return tr;
+  }));
+}
+// La hora del último cambio, para la trazabilidad
+const desdeCuando = i => { const a = i.acciones[i.acciones.length - 1]; return a?.fecha ? " · " + hora(a.fecha, true) : ""; };
+function alertas(t) {
+  $("sin-alertas").hidden = t.abiertas.length > 0;
+  $("alertas").replaceChildren(...t.abiertas.map(i => {
+    const li = crear("li"), img = crear("img"), que = crear("div", "", "que"), fila = crear("div", "", "fila");
+    img.src = i.foto; img.alt = "";
+    que.append(chapaRiesgo(i), crear("strong", i.revision === "moho" ? "Moho confirmado" : TEXTO[i.resultado]),
+      crear("span", [ALERTA[i.estado_alerta] + desdeCuando(i), i.lote, "foto " + hora(i.fecha)].join(" · "), "suave"));
+    for (const [accion, texto] of [["reconocida", "Reconocer"], ["resuelta", "Resuelta"], ["falsa_alarma", "Falsa alarma"]]) {
+      if (accion === i.estado_alerta) continue;
+      const b = crear("button", texto); b.type = "button"; Object.assign(b.dataset, { id: i.id, etiqueta: accion, version: i.version }); fila.append(b);
+    }
+    li.append(img, que, fila); return li;
   }));
 }
 function ultima(i) {
@@ -200,12 +227,17 @@ function ultima(i) {
   $("u-veredicto").textContent = i.revision ? (e === "ok" ? "Confirmado sano" : "Confirmado con moho") : TEXTO[e];
   $("u-detalle").textContent = [e === "moho" ? "Separa este panetón" : e === "sin_modelo" ? "Falta que una persona lo mire" : e === "revisar" ? "El modelo no está seguro" : "",
     "moho" in i.probabilidades && "Probabilidad de moho: " + pct(i.probabilidades.moho), i.lote, i.camara, hora(i.fecha)].filter(Boolean).join(" · ");
-  for (const b of $("u-revision").children) { b.dataset.id = i.id; b.classList.toggle("principal", b.dataset.etiqueta === i.revision); b.setAttribute("aria-pressed", b.dataset.etiqueta === i.revision); }
+  for (const b of $("u-revision").children) { b.dataset.id = i.id; b.dataset.version = i.version; b.classList.toggle("principal", b.dataset.etiqueta === i.revision); b.setAttribute("aria-pressed", b.dataset.etiqueta === i.revision); }
 }
 $("app").addEventListener("click", async e => {
-  const { id, etiqueta } = e.target.dataset; if (!id) return;
-  try { await api(`inspecciones/${id}/revision?etiqueta=${etiqueta}`, { method: "PUT" }); await refrescar(); }
-  catch (err) { mostrarError("error", err); }
+  const { id, etiqueta, version } = e.target.dataset; if (!id) return;
+  e.target.disabled = true;
+  let problema = null;
+  try { await api(`inspecciones/${id}/accion?que=${etiqueta}&version=${version}`, { method: "PUT" }); } catch (err) { problema = err; }
+  await refrescar();  // también si otro dispositivo se adelantó: así se ve cómo quedó
+  e.target.disabled = false;
+  clearTimeout(relojAccion); mostrarError("error-accion", problema);
+  if (problema) relojAccion = setTimeout(() => mostrarError("error-accion"), 8000);
 });
 $("exportar").onclick = async () => {
   try {
@@ -213,13 +245,55 @@ $("exportar").onclick = async () => {
     a.download = `inspecciones-${new Date().toLocaleDateString("sv")}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   } catch (e) { mostrarError("error", e); }
 };
+// --- Avisos al instante ---
+// El aviso solo dice que algo cambió; los datos se piden a la API. Si el canal se cae, sigue la consulta periódica.
+const canal = {
+  ws: null, vivo: false, fallos: 0, reloj: 0, latido: 0, pong: 0, junta: 0, apagado: false,
+  async abrir() {
+    clearTimeout(this.reloj); this.reloj = 0;
+    if (this.ws || this.apagado) return;
+    this.ws = {};  // reserva: evita abrir dos a la vez
+    let permiso;
+    try { permiso = await api("ticket", { method: "POST" }); }
+    catch { this.ws = null; return this.reintentar(); }
+    if (!permiso.url) { this.ws = null; this.apagado = true; return; }  // esta instalación no tiene WebSocket
+    if (this.apagado) { this.ws = null; return; }
+    const ws = this.ws = new WebSocket(`${permiso.url}?ticket=${encodeURIComponent(permiso.ticket)}`);
+    ws.onopen = () => { this.vivo = true; this.fallos = 0; refrescar(); this.latido = setInterval(() => this.comprobar(), 30000); };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.tipo === "pong") { clearTimeout(this.pong); this.pong = 0; return; }
+      clearTimeout(this.junta); this.junta = setTimeout(refrescar, 100);  // varios avisos seguidos, una sola consulta
+    };
+    ws.onclose = () => this.caer(ws);
+  },
+  comprobar() {
+    if (this.pong) return;
+    try { this.ws.send('{"accion":"ping"}'); } catch { return this.caer(this.ws); }
+    const ws = this.ws; this.pong = setTimeout(() => { this.caer(ws); try { ws.close(); } catch {} }, 10000);
+  },
+  caer(ws) {
+    if (ws !== this.ws) return;
+    clearInterval(this.latido); clearTimeout(this.pong); this.pong = 0; this.ws = null; this.vivo = false;
+    this.reintentar();
+  },
+  reintentar() {
+    if (this.apagado || this.reloj) return;
+    this.reloj = setTimeout(() => this.abrir(), Math.min(60000, 1000 * 2 ** this.fallos++) * (0.5 + Math.random() / 2));
+  },
+  cerrar() { this.apagado = true; const ws = this.ws; clearTimeout(this.reloj); this.reloj = 0; if (ws?.close) ws.close(); },
+  yaMismo() { if (!this.vivo && !this.apagado) { this.fallos = 0; this.abrir(); } },
+};
+addEventListener("salir", () => canal.cerrar());
+addEventListener("online", () => canal.yaMismo());
 $("periodo").onchange = $("lote").onchange = () => { huella = ""; refrescar(); };
-document.addEventListener("visibilitychange", () => { if (reloj && document.visibilityState === "visible") refrescar(); });
+document.addEventListener("visibilitychange", () => { if (reloj && document.visibilityState === "visible") { refrescar(); canal.yaMismo(); } });
 pedirClave(async m => {
   $("ficha").textContent = fichaModelo(m); await refrescar();
+  canal.apagado = false; canal.abrir();
   // En segundo plano no consulta: no gasta llamadas mientras nadie mira
   reloj ||= setInterval(() => {
-    const espera = Date.now() - novedad > QUIETO ? CADA_QUIETO : CADA;
+    const espera = canal.vivo ? CADA_EN_VIVO : Date.now() - novedad > QUIETO ? CADA_QUIETO : CADA;
     if (!$("app").hidden && document.visibilityState === "visible" && Date.now() - consultado >= espera - 100) refrescar();
   }, CADA);
 });

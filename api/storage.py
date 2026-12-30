@@ -14,6 +14,10 @@ PK_CAMARA = "CAMARA"
 INDICE_LOTE = "por_lote"
 
 
+class Desactualizado(Exception):
+    """Otro dispositivo cambió la inspección después de que este la leyó."""
+
+
 class AlmacenLocal:
     """Para la PC. Con carpeta, el historial y las fotos siguen ahí al volver a abrir."""
 
@@ -21,7 +25,7 @@ class AlmacenLocal:
         self._carpeta = carpeta
         self._items: dict[str, dict] = {}
         self._fotos: dict[str, bytes] = {}
-        self._camaras: dict[str, str] = {}
+        self._camaras: dict[str, dict] = {}
         self._secreto = secrets.token_bytes(16)
         if carpeta:
             carpeta.mkdir(parents=True, exist_ok=True)
@@ -35,28 +39,41 @@ class AlmacenLocal:
                 json.dumps(item, ensure_ascii=False), encoding="utf-8"
             )
 
-    def guardar(self, item: dict, foto: bytes) -> None:
+    def guardar(self, item: dict, foto: bytes) -> bool:
+        """False si esa inspección ya estaba: una foto reenviada no se guarda dos veces."""
+        if item["id"] in self._items:
+            return False
         if self._carpeta:
             (self._carpeta / f"{item['id']}.jpg").write_bytes(foto)
         else:
             self._fotos[item["id"]] = foto
         self._escribir(dict(item))
+        return True
+
+    def obtener(self, id_: str) -> dict | None:
+        return dict(self._items[id_]) if id_ in self._items else None
 
     def listar(self, lote: str | None, limite: int, desde: str = "") -> list[dict]:
         items = [i for i in self._items.values() if lote in (None, i["lote"]) and i["id"] >= desde]
         return [dict(i) for i in sorted(items, key=lambda i: i["id"], reverse=True)[:limite]]
 
-    def revisar(self, id_: str, etiqueta: str) -> dict | None:
+    def anotar(self, id_: str, accion: dict, revision: str | None, version: int | None) -> dict | None:
         if id_ not in self._items:
             return None
-        self._escribir({**self._items[id_], "revision": etiqueta})
-        return dict(self._items[id_])
+        acciones = self._items[id_].get("acciones", [])
+        if version is not None and version != len(acciones):
+            raise Desactualizado
+        nuevo = {**self._items[id_], "acciones": [*acciones, accion]}
+        if revision:
+            nuevo["revision"] = revision
+        self._escribir(nuevo)
+        return dict(nuevo)
 
-    def latido(self, camara: str, fecha: str) -> None:
-        self._camaras[camara] = fecha
+    def latido(self, camara: str, fecha: str, pendientes: int) -> None:
+        self._camaras[camara] = {"nombre": camara, "visto": fecha, "pendientes": pendientes}
 
-    def camaras(self) -> dict[str, str]:
-        return dict(self._camaras)
+    def camaras(self) -> list[dict]:
+        return [dict(self._camaras[n]) for n in sorted(self._camaras)]
 
     # Una etiqueta <img> no puede enviar la clave: la dirección lleva una firma, como las de S3
     def _firma(self, id_: str) -> str:
@@ -88,12 +105,27 @@ class AlmacenAWS:
     def _clave(id_: str) -> str:
         return f"inspecciones/{id_[:8]}/{id_}.jpg"
 
-    def guardar(self, item: dict, foto: bytes) -> None:
+    def guardar(self, item: dict, foto: bytes) -> bool:
+        """False si esa inspección ya estaba: una foto reenviada no se guarda dos veces."""
         # Primero la foto: si algo falla a la mitad, no queda un registro sin imagen
         self._s3.put_object(
             Bucket=self._bucket, Key=self._clave(item["id"]), Body=foto, ContentType="image/jpeg"
         )
-        self._tabla.put_item(Item={"pk": PK, **_a_dynamo(item)})
+        try:
+            self._tabla.put_item(
+                Item={"pk": PK, **_a_dynamo(item)}, ConditionExpression="attribute_not_exists(id)"
+            )
+        except self._tabla.meta.client.exceptions.ConditionalCheckFailedException:
+            return False
+        return True
+
+    def obtener(self, id_: str) -> dict | None:
+        from boto3.dynamodb.conditions import Key
+
+        r = self._tabla.query(
+            KeyConditionExpression=Key("pk").eq(PK) & Key("id").eq(id_), ConsistentRead=True
+        )
+        return _de_dynamo(r["Items"][0]) if r["Items"] else None
 
     def listar(self, lote: str | None, limite: int, desde: str = "") -> list[dict]:
         """`desde` es el comienzo de un id: los ids empiezan con la fecha, así que ordenan por tiempo."""
@@ -114,27 +146,46 @@ class AlmacenAWS:
             consulta["ExclusiveStartKey"] = pagina["LastEvaluatedKey"]
         return [_de_dynamo(i) for i in items]
 
-    def revisar(self, id_: str, etiqueta: str) -> dict | None:
+    def anotar(self, id_: str, accion: dict, revision: str | None, version: int | None) -> dict | None:
+        """Agrega al historial de la inspección. Con `version`, solo si nadie agregó nada mientras tanto."""
+        cambio = "SET acciones = list_append(if_not_exists(acciones, :vacia), :a)"
+        condicion = "attribute_exists(id)"
+        valores = {":vacia": [], ":a": [accion]}
+        if revision:
+            cambio += ", revision = :r"
+            valores[":r"] = revision
+        if version == 0:
+            condicion += " AND attribute_not_exists(acciones)"
+        elif version is not None:
+            condicion += " AND size(acciones) = :v"
+            valores[":v"] = version
         try:
             r = self._tabla.update_item(
                 Key={"pk": PK, "id": id_},
-                UpdateExpression="SET revision = :r",
-                ConditionExpression="attribute_exists(id)",
-                ExpressionAttributeValues={":r": etiqueta},
+                UpdateExpression=cambio,
+                ConditionExpression=condicion,
+                ExpressionAttributeValues=valores,
                 ReturnValues="ALL_NEW",
             )
         except self._tabla.meta.client.exceptions.ConditionalCheckFailedException:
-            return None
+            if self.obtener(id_) is None:
+                return None
+            raise Desactualizado from None
         return _de_dynamo(r["Attributes"])
 
-    def latido(self, camara: str, fecha: str) -> None:
-        self._tabla.put_item(Item={"pk": PK_CAMARA, "id": camara, "visto": fecha})
+    def latido(self, camara: str, fecha: str, pendientes: int) -> None:
+        self._tabla.put_item(
+            Item={"pk": PK_CAMARA, "id": camara, "visto": fecha, "pendientes": pendientes}
+        )
 
-    def camaras(self) -> dict[str, str]:
+    def camaras(self) -> list[dict]:
         from boto3.dynamodb.conditions import Key
 
         r = self._tabla.query(KeyConditionExpression=Key("pk").eq(PK_CAMARA), Limit=20)
-        return {i["id"]: i["visto"] for i in r["Items"]}
+        return [
+            {"nombre": i["id"], "visto": i["visto"], "pendientes": int(i.get("pendientes", 0))}
+            for i in r["Items"]
+        ]
 
     def url_foto(self, id_: str) -> str:
         return self._s3.generate_presigned_url(
@@ -146,10 +197,14 @@ def _a_dynamo(v):
     """DynamoDB no acepta float: se guardan como Decimal."""
     if isinstance(v, dict):
         return {k: _a_dynamo(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_a_dynamo(x) for x in v]
     return Decimal(str(v)) if isinstance(v, float) else v
 
 
 def _de_dynamo(v):
     if isinstance(v, dict):
         return {k: _de_dynamo(x) for k, x in v.items() if k != "pk"}
+    if isinstance(v, list):
+        return [_de_dynamo(x) for x in v]
     return float(v) if isinstance(v, Decimal) else v

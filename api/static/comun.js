@@ -6,14 +6,14 @@ let clave = sessionStorage.getItem("clave") || "";
 
 async function api(ruta, opciones = {}) {
   const r = await fetch(ruta, { ...opciones, headers: { ...opciones.headers, "x-clave": clave } });
-  if (r.status === 401) { salir(); throw new Error("Clave de acceso incorrecta."); }
+  if (r.status === 401) { salir(); throw Object.assign(new Error("Clave de acceso incorrecta."), { codigo: 401 }); }
   if (r.ok && opciones.crudo) return r.blob();
   const cuerpo = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof cuerpo.detail === "string" ? cuerpo.detail : "El servicio no respondió. Vuelve a intentar.");
+  if (!r.ok) throw Object.assign(new Error(typeof cuerpo.detail === "string" ? cuerpo.detail : "El servicio no respondió. Vuelve a intentar."), { codigo: r.status });
   return cuerpo;
 }
 function salir() {
-  sessionStorage.removeItem("clave"); clave = "";
+  sessionStorage.removeItem("clave"); clave = ""; dispatchEvent(new Event("salir"));
   $("app").hidden = true; $("entrada").hidden = false; $("clave").value = ""; $("clave").focus();
 }
 function mostrarError(id, e) {

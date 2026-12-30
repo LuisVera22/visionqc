@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+from datetime import UTC, datetime, timedelta
 
 import boto3
 import pytest
@@ -168,7 +169,8 @@ def test_dashboard_counts_what_people_and_model_said(cliente):
     cliente.put(f"/inspecciones/{ids[2]}/revision?etiqueta=moho", headers=CLAVE)
     t = cliente.get("/tablero?lote=A", headers=CLAVE).json()
     assert t["por_estado"] == {"ok": 1, "moho": 2, "revisar": 1}
-    assert (t["alertas"], t["alertas_activas"]) == (3, 1)
+    assert (t["alertas"], t["alertas_activas"]) == (3, 3)  # confirmar el moho no cierra la alerta
+    assert t["alertas_por_estado"] == {"reconocida": 2, "nueva": 1}
     assert (t["aciertos"], t["confirmados"]) == (1, 2)
     assert sum(t["serie"].values()) == 4
 
@@ -276,3 +278,75 @@ def test_without_model_aws_fails_instead_of_running_empty(tmp_path, monkeypatch)
     monkeypatch.setenv("SIN_MODELO", "1")
     assert modulo.clasificador().ficha["medido_con"] == "sin_modelo"
     modulo.clasificador.cache_clear()
+
+
+def id_de(momento: datetime, final="0a1b2c3d") -> str:
+    return f"{momento:%Y%m%dT%H%M%S%f}Z-{final}"
+
+
+def test_resent_photo_is_stored_once_with_its_capture_time(cliente):
+    tomada = datetime.now(UTC) - timedelta(hours=3)
+    ruta = f"/inspecciones?lote=A&id={id_de(tomada)}"
+    a = cliente.post(ruta, content=foto(CON_MOHO), headers=CLAVE)
+    cliente.put(f"/inspecciones/{a.json()['id']}/accion?que=reconocida&version=0", headers=CLAVE)
+    b = cliente.post(ruta, content=foto(CON_MOHO), headers=CLAVE)
+    assert (a.status_code, b.status_code) == (201, 200)
+    t = cliente.get("/tablero", headers=CLAVE).json()
+    assert t["total"] == 1
+    i = t["ultimas"][0]
+    assert i["fecha"] == tomada.isoformat(timespec="seconds") and i["recibida"] > i["fecha"]
+    assert i["estado_alerta"] == "reconocida"  # el reenvío no borró lo que hizo la persona
+
+
+def test_second_save_of_the_same_photo_is_refused(almacen):
+    item = {"id": id_de(datetime.now(UTC)), "lote": "A", "resultado": "ok", "probabilidades": {}, "ms": 1}
+    assert almacen.guardar(item, b"x") is True
+    assert almacen.guardar({**item, "resultado": "moho"}, b"x") is False
+    assert almacen.obtener(item["id"])["resultado"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "malo",
+    ["abc", "20261399T000000000000Z-0a1b2c3d", id_de(datetime(2020, 1, 1)), id_de(datetime(2999, 1, 1))],
+)
+def test_photo_id_from_a_wrong_clock_is_rejected(cliente, malo):
+    assert cliente.post(f"/inspecciones?id={malo}", content=foto(), headers=CLAVE).status_code == 422
+
+
+def test_alert_goes_through_its_states_without_silent_overwrites(cliente):
+    id_ = cliente.post("/inspecciones?lote=A", content=foto(CON_MOHO), headers=CLAVE).json()["id"]
+
+    def accion(que, version):
+        return cliente.put(f"/inspecciones/{id_}/accion?que={que}&version={version}", headers=CLAVE)
+
+    r = accion("reconocida", 0)
+    assert (r.status_code, r.json()["estado_alerta"], r.json()["version"]) == (200, "reconocida", 1)
+    assert accion("falsa_alarma", 0).status_code == 409  # otro equipo que aún la veía como nueva
+    assert cliente.get("/tablero", headers=CLAVE).json()["abiertas"][0]["estado_alerta"] == "reconocida"
+    r = accion("resuelta", 1).json()
+    assert [a["que"] for a in r["acciones"]] == ["reconocida", "resuelta"] and all(
+        a["fecha"] for a in r["acciones"]
+    )
+    t = cliente.get("/tablero", headers=CLAVE).json()
+    assert (t["abiertas"], t["alertas_activas"], t["confirmados"]) == ([], 0, 0)
+    assert "reconocida" in cliente.get("/reporte", headers=CLAVE).text
+    assert accion("otra", 2).status_code == 422
+    inexistente = f"/inspecciones/{id_de(datetime.now(UTC))}/accion?que=resuelta&version=0"
+    assert cliente.put(inexistente, headers=CLAVE).status_code == 404
+
+
+def test_false_alarm_counts_as_a_model_miss(cliente):
+    id_ = cliente.post("/inspecciones", content=foto(CON_MOHO), headers=CLAVE).json()["id"]
+    cliente.put(f"/inspecciones/{id_}/accion?que=falsa_alarma&version=0", headers=CLAVE)
+    t = cliente.get("/tablero", headers=CLAVE).json()
+    assert (t["por_estado"], t["aciertos"], t["confirmados"]) == ({"ok": 1}, 0, 1)
+    assert t["abiertas"] == []
+
+
+def test_camera_reports_its_queue(cliente):
+    cliente.put("/camaras/C1?pendientes=3", headers=CLAVE)
+    assert cliente.get("/tablero", headers=CLAVE).json()["camaras"][0]["pendientes"] == 3
+
+
+def test_ticket_is_empty_without_websocket(cliente):
+    assert cliente.post("/ticket", headers=CLAVE).json() == {"url": None, "ticket": None}

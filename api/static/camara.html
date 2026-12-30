@@ -52,6 +52,8 @@
         <p id="veredicto"></p><p id="detalle" class="suave"></p>
       </section>
     </section>
+    <p id="cola" class="chapa" style="margin:12px 0 0;white-space:normal" role="status" hidden><span class="punto revisar"></span><span id="cola-texto"></span></p>
+    <div class="fila" id="cola-botones" hidden><button id="reintentar" type="button">Enviar ahora</button><button id="descartar" type="button" hidden>Descartar rechazadas</button></div>
     <p id="error" class="error" role="alert" hidden></p>
     <p id="ficha" class="suave"></p>
   </div>
@@ -84,6 +86,87 @@ class Disparador {
     if (d < this.vacio) { this.estado = "espera"; this.fondo = this.fondo.map((x, i) => x * 0.95 + gris[i] * 0.05); }
     return false;
   }
+}
+// --- Fotos por enviar ---
+// Cada foto se guarda en el celular antes de enviarla y se borra cuando la API confirma. El id se crea aquí:
+// si una foto llega dos veces, la API la reconoce y la guarda una sola vez.
+class Cola {
+  constructor() { this.memoria = new Map(); this.bd = null; }
+  async abrir() {
+    try {
+      this.bd = await new Promise((ok, mal) => {
+        const p = indexedDB.open("visionqc", 1);
+        p.onupgradeneeded = () => p.result.createObjectStore("fotos", { keyPath: "id" });
+        p.onsuccess = () => ok(p.result); p.onerror = () => mal(p.error);
+      });
+    } catch { this.bd = null; }  // p. ej. ventana privada: la cola dura mientras la página siga abierta
+  }
+  usar(modo, accion) {
+    return new Promise((ok, mal) => {
+      const t = this.bd.transaction("fotos", modo), p = accion(t.objectStore("fotos"));
+      t.oncomplete = () => ok(p.result); t.onerror = t.onabort = () => mal(t.error || p.error);
+    });
+  }
+  async poner(f) {
+    if (this.bd) try { await this.usar("readwrite", s => s.put(f)); return; } catch { /* sin espacio: queda en memoria */ }
+    this.memoria.set(f.id, f);
+  }
+  async quitar(id) { this.memoria.delete(id); if (this.bd) await this.usar("readwrite", s => s.delete(id)); }
+  async todas() {
+    const guardadas = this.bd ? await this.usar("readonly", s => s.getAll()) : [];
+    return [...guardadas, ...this.memoria.values()].sort((a, b) => a.id < b.id ? -1 : 1);
+  }
+}
+const cola = new Cola(), ESPERA_ENVIO = 20000;
+let enviando = null, fallos = 0, relojCola = 0, pendientes = 0;
+
+function nuevoId() {
+  const azar = [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, "0")).join("");
+  return new Date().toISOString().replace(/[-:]/g, "").replace(/\.(\d{3})Z/, "$1000Z") + "-" + azar;
+}
+async function enviar(f) {
+  const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), ESPERA_ENVIO);
+  try {
+    return await api("inspecciones?" + new URLSearchParams({ id: f.id, camara: f.camara, lote: f.lote }),
+      { method: "POST", body: new Blob([f.datos], { type: "image/jpeg" }), headers: { "content-type": "image/jpeg" }, signal: corte.signal });
+  } finally { clearTimeout(reloj); }
+}
+// Envía de una en una, primero la más nueva: quien está en la estación espera ese resultado.
+// La hora de cada foto va en su id, así que el orden de llegada no importa.
+function vaciar() {
+  clearTimeout(relojCola); relojCola = 0;
+  return enviando ||= (async () => {
+    let seguir = true;
+    try {
+      while (seguir) {
+        const f = (await cola.todas()).filter(x => !x.rechazo).sort((a, b) => (a.intentos || 0) - (b.intentos || 0) || (a.id < b.id ? 1 : -1))[0];
+        if (!f) break;
+        try { const r = await enviar(f); await cola.quitar(f.id); fallos = 0; avisar(f.id, r); }
+        catch (e) {
+          if ([400, 413, 415, 422].includes(e.codigo)) {  // no se arregla reintentando: se aparta y no frena a las demás
+            await cola.poner({ ...f, rechazo: e.message }); avisar(f.id, null); continue;
+          }
+          if (e.codigo >= 500) await cola.poner({ ...f, intentos: (f.intentos || 0) + 1 });
+          seguir = false; fallos++;
+          if (e.codigo !== 401) relojCola = setTimeout(vaciar, Math.min(60000, 1000 * 2 ** fallos) * (0.5 + Math.random() / 2));
+        }
+      }
+    } finally {
+      enviando = null; await mostrarCola();
+      if (!seguir) for (const id of [...esperas.keys()]) avisar(id, null);
+      else if (pendientes && !enviando) vaciar();  // entró otra foto justo al terminar
+    }
+  })();
+}
+const esperas = new Map(), avisar = (id, r) => { esperas.get(id)?.(r); esperas.delete(id); };
+async function mostrarCola() {
+  const fotos = await cola.todas(), malas = fotos.filter(f => f.rechazo);
+  pendientes = fotos.length - malas.length;
+  const partes = [];
+  if (pendientes) partes.push(`${pendientes} ${pendientes === 1 ? "foto guardada" : "fotos guardadas"} en el celular. Se ${pendientes === 1 ? "enviará sola" : "enviarán solas"}.` + (cola.bd && !cola.memoria.size ? "" : " No cierres esta página."));
+  if (malas.length) partes.push(`${malas.length} ${malas.length === 1 ? "rechazada" : "rechazadas"}: ${malas[0].rechazo}`);
+  $("cola-texto").textContent = partes.join(" "); $("cola").hidden = $("cola-botones").hidden = !partes.length;
+  $("reintentar").hidden = !pendientes; $("descartar").hidden = !malas.length;
 }
 const PASOS = {
   manual: "Centra el panetón en el recuadro y toma la foto.",
@@ -141,9 +224,9 @@ async function noDormir() {
   catch { $("ficha").textContent = "Este celular no deja mantener la pantalla encendida: quita el apagado automático en sus ajustes. " + $("ficha").dataset.modelo; }
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && flujo) { video.play().catch(() => {}); noDormir(); latir(); }
+  if (document.visibilityState === "visible" && flujo) { video.play().catch(() => {}); noDormir(); latir(); vaciar(); }
 });
-const latir = () => api("camaras/" + encodeURIComponent($("titulo").textContent), { method: "PUT" }).catch(() => {});
+const latir = () => api(`camaras/${encodeURIComponent($("titulo").textContent)}?pendientes=${pendientes}`, { method: "PUT" }).catch(() => {});
 
 function mirar() {
   if (!enAuto || ocupada || video.readyState < 2) return;
@@ -165,14 +248,22 @@ async function disparar() {
     const marco = recuadro(), lado = Math.min(1600, marco[2]), c = document.createElement("canvas");
     c.width = c.height = lado; c.getContext("2d").drawImage(video, ...marco, 0, 0, lado, lado);
     const foto = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9));
-    const datos = new URLSearchParams({ camara: $("titulo").textContent, lote: $("lote").value.trim() });
-    const r = await api("inspecciones?" + datos, { method: "POST", body: foto, headers: { "content-type": "image/jpeg" } });
+    const id = nuevoId();
+    const respuesta = new Promise(ok => esperas.set(id, ok));
+    await cola.poner({ id, camara: $("titulo").textContent, lote: $("lote").value.trim(), datos: await foto.arrayBuffer() });
+    vaciar();
+    const r = await respuesta;
+    if (!r) {
+      $("resultado").hidden = false; $("resultado").className = "caja";
+      $("veredicto").textContent = "Foto guardada en el celular"; $("detalle").textContent = "Todavía no se pudo analizar. Puedes seguir con el siguiente panetón.";
+      return;
+    }
     const seg = ((performance.now() - inicio) / 1000).toFixed(1);
     $("resultado").hidden = false; $("resultado").className = "caja " + r.resultado;
     $("veredicto").textContent = r.resultado === "sin_modelo" ? "Foto guardada" : TEXTO[r.resultado];
     $("detalle").textContent = [r.resultado === "sin_modelo" ? "Sin modelo: confírmala en el dashboard" : r.resultado === "moho" ? "Separa este panetón" : "",
       "moho" in r.probabilidades && "Probabilidad de moho: " + pct(r.probabilidades.moho), r.lote, seg + " s"].filter(Boolean).join(" · ");
-  } catch (e) { mostrarError("error", new Error("Esta foto no se registró. " + (e instanceof TypeError ? "No hay conexión." : e.message))); }
+  } catch (e) { mostrarError("error", new Error("Esta foto no se registró. Tómala otra vez.")); }
   finally { ocupada = false; $("disparar").disabled = false; mostrarPaso(); }
 }
 $("encender").onclick = () => encender().catch(e => mostrarError("error", e));
@@ -184,8 +275,16 @@ $("linterna").onclick = async () => {
   try { await flujo.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: si }] }); $("linterna").setAttribute("aria-pressed", si); }
   catch { mostrarError("error", new Error("No pude cambiar la linterna.")); }
 };
+$("reintentar").onclick = () => { fallos = 0; vaciar(); };
+$("descartar").onclick = async () => { for (const f of await cola.todas()) if (f.rechazo) await cola.quitar(f.id); await mostrarCola(); };
+addEventListener("online", () => { fallos = 0; vaciar(); });
+addEventListener("salir", () => { if (flujo) apagar(); });
 addEventListener("resize", dibujarGuia); video.addEventListener("resize", dibujarGuia);
-pedirClave(m => { $("ficha").textContent = $("ficha").dataset.modelo = fichaModelo(m); });
+pedirClave(async m => {
+  $("ficha").textContent = $("ficha").dataset.modelo = fichaModelo(m);
+  if (!cola.bd) await cola.abrir();
+  vaciar();  // lo que quedó de la vez anterior
+});
 </script>
 </body>
 </html>

@@ -100,6 +100,12 @@ Resources:
                 Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Query]
                 Resource: [!GetAtt Inspecciones.Arn, !Sub "${Inspecciones.Arn}/index/por_lote"]
               - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:Query]
+                Resource: !GetAtt Conexiones.Arn
+              - Effect: Allow
+                Action: execute-api:ManageConnections
+                Resource: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Canal}/vivo/POST/@connections/*"
+              - Effect: Allow
                 Action: ssm:GetParameter
                 Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ParametroClave}"
 
@@ -119,6 +125,8 @@ Resources:
           TABLA: !Ref Inspecciones
           BUCKET: !Ref Fotos
           PARAMETRO_CLAVE: !Ref ParametroClave
+          WS_URL: !Sub "wss://${Canal}.execute-api.${AWS::Region}.${AWS::URLSuffix}/vivo"
+          WS_TABLA: !Ref Conexiones
           UMBRAL_DEFECTO: !Ref UmbralDefecto
           UMBRAL_OK: !Ref UmbralOk
 
@@ -160,6 +168,75 @@ Resources:
       FunctionName: !Ref Api
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Puerta}/*/*"
+
+  # --- Avisos al instante: el dashboard se entera sin preguntar ---
+  Conexiones: # quién está conectado y los tickets de un solo uso; se borran solos al vencer
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: id, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: vence, Enabled: true }
+
+  Canal:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: visionqc-piloto-vivo
+      ProtocolType: WEBSOCKET
+      RouteSelectionExpression: $request.body.accion
+
+  CanalIntegracion:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Canal
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Api.Arn}/invocations"
+
+  CanalConectar:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Canal
+      RouteKey: $connect
+      AuthorizationType: NONE # la función exige un ticket de un solo uso
+      Target: !Sub integrations/${CanalIntegracion}
+
+  CanalDesconectar:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Canal
+      RouteKey: $disconnect
+      Target: !Sub integrations/${CanalIntegracion}
+
+  CanalMensaje:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Canal
+      RouteKey: $default
+      Target: !Sub integrations/${CanalIntegracion}
+
+  CanalEtapa: # sin registros de acceso: guardarían el ticket
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Canal
+      StageName: vivo
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
+
+  CanalPermiso:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Api
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Canal}/*/*"
 
   Alerta:
     Type: AWS::Budgets::Budget

@@ -6,7 +6,8 @@ Un celular fijo toma la foto del panetón y otro dispositivo muestra el resultad
 ```
 Celular fijo (/camara) ─────┐
 Otro equipo (/dashboard) ───┴─ HTTPS ─> API Gateway ─> Lambda (FastAPI + ONNX) ─> S3 (fotos)
-                                                                          └────> DynamoDB (resultados)
+        ▲                                                     │           └────> DynamoDB (resultados)
+        └──────── WebSocket: "algo cambió" ───────────────────┘
 ```
 
 ## Usar la cámara y el dashboard
@@ -15,11 +16,20 @@ Otro equipo (/dashboard) ───┴─ HTTPS ─> API Gateway ─> Lambda (Fas
 2. **Celular fijo:** abre `/camara` en Chrome (Android) o Safari (iPhone), entra con la clave, escribe el lote,
    toca *Encender cámara* y acepta el permiso. Fíjalo en un soporte, con cargador, y que la corona del panetón
    quede dentro del recuadro. Mantén siempre la misma luz.
-3. **Otro dispositivo:** abre `/dashboard` y entra con la misma clave. Se actualiza solo cada 4 segundos, y cada
-   15 si pasan 2 minutos sin novedades.
+3. **Otro dispositivo:** abre `/dashboard` y entra con la misma clave. Recibe un aviso con cada foto y se
+   actualiza al instante. Si ese canal se cae, consulta cada 4 segundos hasta recuperarlo.
 
 *Tomar foto* dispara a mano. Con *Automático*, deja la estación vacía un momento; después toma una foto cada vez
 que pones un panetón y queda quieto, y espera a que lo retires antes de la siguiente.
+
+**Si falla la red:** la foto queda guardada en el celular, con la hora en que se tomó, y se envía sola cuando
+vuelve la conexión, aunque se cierre la página. Si llega dos veces, se guarda una. La cámara y el dashboard dicen
+cuántas faltan enviar.
+
+**Alertas:** cada una pasa de *nueva* a *reconocida*, *resuelta* o *falsa alarma*, y queda la hora de cada cambio en
+el historial y en el reporte. Confirmar "Con moho" la deja en reconocida: falta separar el panetón y marcarla
+resuelta. Si dos equipos la cambian a la vez, vale el primero y el otro recibe un aviso. No se guarda quién lo
+hizo, porque hay una sola clave para todos.
 
 | En el dashboard | De dónde sale |
 |---|---|
@@ -106,11 +116,8 @@ US$ 0.50 por corrida y US$ 1.20 como tope.
 | DynamoDB y logs | pocos MB | menos de 0.05 |
 | **Total** | | **menos de 1** |
 
-El dashboard abierto suma cerca de US$ 0.005 por hora de actividad (900 consultas): unos US$ 0.90 al mes si se usa
-8 horas al día, 22 días. Si nadie lo mira o no hay fotos nuevas, consulta menos.
-
-Tarifas de Lambda, API Gateway y ECR leídas en la web de AWS el 22-12-2026. Las de S3, DynamoDB y logs son
-aproximadas.
+El dashboard abierto 8 horas al día, 22 días, suma menos de US$ 0.10 con el WebSocket (mensajes, minutos de conexión y
+una consulta por minuto). Si el WebSocket no funciona y consulta cada 4 segundos, serían unos US$ 0.90.
 
 La alerta avisa por correo al 50 % y al 100 % de US$ 20 del gasto **de toda la cuenta**. No corta el
 servicio.
@@ -122,7 +129,7 @@ Para borrar todo menos el modelo y las fotos: `bash infra/nube.sh borrar`.
 - **Usuarios y perfiles:** hay una sola clave de acceso compartida.
 - **Ubicación y tipo de moho:** el modelo clasifica la foto entera; no señala dónde está la mancha.
 - **Video en vivo en el dashboard:** se ve la última foto, no la transmisión.
-- **Aviso al responsable de calidad:** la alerta aparece en las pantallas; no envía mensajes.
+- **Aviso al responsable de calidad:** la alerta aparece en las pantallas; no envía correos ni mensajes al celular.
 - **Clase "deforme":** no hay ninguna foto para aprenderla.
 - **SageMaker:** las cuentas nuevas suelen tener cuota cero y hay que pedirla. CodeBuild cumple la misma función.
 
