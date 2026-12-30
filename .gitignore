@@ -22,6 +22,9 @@ runs/
 *.pt
 api/pesos/*.json
 
+# Estación local: fotos, resultados, clave y certificado
+/estacion/
+
 # Terraform
 .terraform/
 *.tfstate

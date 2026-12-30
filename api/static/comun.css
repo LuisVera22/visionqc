@@ -1,0 +1,27 @@
+  :root { color-scheme: dark;
+    --fondo: #0b1220; --caja: #131c2e; --hundido: #0e1626; --texto: #f2f5fa; --suave: #a9b4c6; --borde: #26334b;
+    --marca: #2463d6; --serie: #5b9bf5; --ok: #0aac23; --moho: #dc3c3d; --revisar: #fbb315; --nada: #64718a;
+    --texto-ok: #5fd070; --texto-moho: #ff9a97; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 1.25rem; margin: 0; } h2 { font-size: 1rem; margin: 0 0 12px; }
+  a { color: #8db8ff; }
+  .caja { background: var(--caja); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; min-width: 0; }
+  label { display: block; font-size: .875rem; color: var(--suave); margin-bottom: 4px; }
+  input[type=text], input[type=password], select { width: 100%; font: inherit; color: inherit; background: var(--hundido);
+    border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; min-height: 44px; }
+  button, .boton { font: inherit; margin: 0; font-weight: 600; min-height: 44px; padding: 10px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--borde); background: transparent; color: inherit; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  .principal { background: var(--marca); border-color: var(--marca); color: #fff; }
+  button:disabled, .ocupado .boton { opacity: .55; pointer-events: none; }
+  :focus-visible, .boton:focus-within { outline: 3px solid #8db8ff; outline-offset: 2px; }
+  .fila { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .fila > * { flex: 1 1 130px; }
+  .suave { color: var(--suave); font-size: .875rem; margin: 8px 0 0; }
+  .aviso { border-left: 4px solid var(--revisar); margin-bottom: 16px; } .aviso p { margin: 0; }
+  .error { color: var(--texto-moho); font-weight: 600; margin: 12px 0 0; }
+  .chapa { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--nada); flex: none; }
+  .punto.ok, .punto.bajo { background: var(--ok); } .punto.moho, .punto.deforme, .punto.alto { background: var(--moho); }
+  .punto.revisar, .punto.medio { background: var(--revisar); }
+  #entrada { max-width: 380px; margin: 12vh auto 0; }

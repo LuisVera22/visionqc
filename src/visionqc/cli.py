@@ -1,4 +1,4 @@
-"""Línea de comandos: `visionqc externos | catalogo | entrenar | probar | publicar`."""
+"""Línea de comandos: `visionqc externos | catalogo | entrenar | probar | publicar | estacion`."""
 
 from __future__ import annotations
 
@@ -135,6 +135,16 @@ def cmd_publicar(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_estacion(args: argparse.Namespace) -> int:
+    try:
+        from visionqc.estacion import abrir
+
+        return abrir(Path(args.carpeta), args.puerto)
+    except ModuleNotFoundError as exc:
+        print(f'Falta {exc.name}. Instala con: pip install -e ".[api]"')
+        return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     # La consola de Windows usa cp1252: sin esto los acentos salen mal y algunas librerías fallan
     for stream in (sys.stdout, sys.stderr):
@@ -167,6 +177,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--corrida", help="carpeta runs/<fecha-hora> (por defecto la última)")
     p.add_argument("--destino", default="api/pesos")
     p.set_defaults(func=cmd_publicar)
+
+    p = sub.add_parser("estacion", help="Abre la cámara fija y el dashboard en la red local, sin AWS")
+    p.add_argument("--carpeta", default="estacion", help="dónde quedan las fotos, los resultados y la clave")
+    p.add_argument("--puerto", type=int, default=8443)
+    p.set_defaults(func=cmd_estacion)
 
     args = parser.parse_args(argv)
     return args.func(args)

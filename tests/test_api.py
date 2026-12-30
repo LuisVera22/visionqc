@@ -5,7 +5,8 @@ import json
 import boto3
 import pytest
 from api import app as modulo
-from api.storage import AlmacenAWS, AlmacenMemoria
+from api.storage import AlmacenAWS, AlmacenLocal
+from api.tablero import indicadores, riesgo
 from fastapi.testclient import TestClient
 from moto import mock_aws
 from onnx_minimo import escribir
@@ -40,7 +41,7 @@ def almacen_aws():
 @pytest.fixture(params=["memoria", "aws"])
 def almacen(request, monkeypatch):
     if request.param == "memoria":
-        yield AlmacenMemoria()
+        yield AlmacenLocal()
         return
     for k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
         monkeypatch.setenv(k, "prueba")
@@ -68,7 +69,7 @@ def test_inspection_is_classified_saved_and_listed(cliente):
 
     todos = cliente.get("/resultados", headers=CLAVE).json()
     assert [i["id"] for i in todos] == [r.json()["id"] for r in (c, b, a)]  # la más nueva primero
-    assert all(i["foto"].startswith(("data:image/jpeg", "https://")) and "pk" not in i for i in todos)
+    assert all(i["foto"].startswith(("fotos/", "https://")) and "pk" not in i for i in todos)
     assert todos[1]["probabilidades"] == b.json()["probabilidades"]
     assert len(cliente.get("/resultados?lote=L001", headers=CLAVE).json()) == 2
     assert len(cliente.get("/resultados?limite=1", headers=CLAVE).json()) == 1
@@ -150,3 +151,108 @@ def test_lambda_handler_with_api_gateway_event(cliente):
     assert r["statusCode"] == 201
     cuerpo = json.loads(r["body"])
     assert (cuerpo["resultado"], cuerpo["lote"]) == ("moho", "L9")
+
+
+def test_dashboard_counts_what_people_and_model_said(cliente):
+    ids = [
+        cliente.post("/inspecciones?lote=A&camara=camara-01", content=foto(c), headers=CLAVE).json()["id"]
+        for c in (SANO, SANO, CON_MOHO, DUDOSO)
+    ]
+    t = cliente.get("/tablero?lote=A", headers=CLAVE).json()
+    assert t["por_estado"] == {"ok": 2, "moho": 1, "revisar": 1}
+    assert (t["alertas"], t["alertas_activas"], t["confirmados"]) == (2, 2, 0)
+    assert [i["camara"] for i in t["ultimas"]] == ["CAMARA-01"] * 4
+
+    # El modelo dejó pasar un panetón con moho: la persona lo corrige y manda su respuesta
+    cliente.put(f"/inspecciones/{ids[0]}/revision?etiqueta=moho", headers=CLAVE)
+    cliente.put(f"/inspecciones/{ids[2]}/revision?etiqueta=moho", headers=CLAVE)
+    t = cliente.get("/tablero?lote=A", headers=CLAVE).json()
+    assert t["por_estado"] == {"ok": 1, "moho": 2, "revisar": 1}
+    assert (t["alertas"], t["alertas_activas"]) == (3, 1)
+    assert (t["aciertos"], t["confirmados"]) == (1, 2)
+    assert sum(t["serie"].values()) == 4
+
+
+def test_dashboard_period_filter(cliente):
+    cliente.post("/inspecciones?lote=A", content=foto(), headers=CLAVE)
+    pasado, futuro = "2020-01-01T00:00:00Z", "2999-01-01T00:00:00Z"
+    for ruta in ("/tablero?", "/tablero?lote=A&"):
+        assert cliente.get(f"{ruta}desde={pasado}", headers=CLAVE).json()["total"] == 1
+        assert cliente.get(f"{ruta}desde={futuro}", headers=CLAVE).json()["total"] == 0
+    assert cliente.get("/tablero?desde=2020-01-01T00:00:00", headers=CLAVE).status_code == 422
+
+
+def test_series_uses_the_viewer_time_zone():
+    item = {"fecha": "2026-12-30T01:30:00+00:00", "resultado": "ok", "probabilidades": {}, "ms": 5}
+    assert indicadores([item], "hora", -300)["serie"] == {"2026-12-29T20": 1}
+    assert indicadores([], "dia", 0)["riesgo_promedio"] is None
+
+
+def test_risk_levels():
+    def de(resultado, moho=0.0, **extra):
+        return riesgo({"resultado": resultado, "probabilidades": {"moho": moho}, **extra})
+
+    assert de("moho", 0.9) == "alto" and de("moho", 0.6) == "medio"
+    assert de("revisar") == "medio" and de("ok") == "bajo" and de("sin_modelo") is None
+    assert de("moho", 0.6, revision="moho") == "alto" and de("moho", 0.9, revision="ok") == "bajo"
+
+
+def test_camera_heartbeat(cliente):
+    assert cliente.get("/tablero", headers=CLAVE).json()["camaras"] == []
+    assert cliente.put("/camaras/camara-01", headers=CLAVE).status_code == 204
+    assert cliente.put("/camaras/<b>", headers=CLAVE).status_code == 422
+    camaras = cliente.get("/tablero", headers=CLAVE).json()["camaras"]
+    assert [(c["nombre"], c["activa"]) for c in camaras] == [("CAMARA-01", True)]
+    assert cliente.get("/tablero", headers=CLAVE).json()["total"] == 0
+
+
+def test_report_csv(cliente):
+    cliente.post("/inspecciones?lote=A&camara=C1", content=foto(CON_MOHO), headers=CLAVE)
+    r = cliente.get("/reporte?minutos_utc=-300", headers=CLAVE)
+    lineas = r.content.decode("utf-8-sig").splitlines()
+    assert r.headers["content-type"].startswith("text/csv") and len(lineas) == 2
+    assert ",A,C1,moho," in lineas[1]
+
+
+def test_new_routes_need_the_key(cliente):
+    for metodo, ruta in (("GET", "/tablero"), ("GET", "/reporte"), ("PUT", "/camaras/C1")):
+        assert cliente.request(metodo, ruta).status_code == 401
+    for ruta in ("/camara", "/dashboard"):
+        r = cliente.get(ruta)
+        assert r.status_code == 200 and "{{" not in r.text
+        assert "camera=(self)" in r.headers["permissions-policy"]
+
+
+def test_local_station_without_model_gives_no_verdict(tmp_path, monkeypatch):
+    monkeypatch.setenv("VISIONQC_LOCAL", "1")
+    monkeypatch.setenv("CLAVE_ACCESO", "secreta")
+    monkeypatch.setenv("CARPETA_MODELO", str(tmp_path / "vacia"))
+    monkeypatch.setenv("CARPETA_LOCAL", str(tmp_path / "fotos"))
+    for f in (modulo.clasificador, modulo.almacen):
+        f.cache_clear()
+    c = TestClient(modulo.app)
+    try:
+        assert c.get("/modelo", headers=CLAVE).json()["medido_con"] == "sin_modelo"
+        i = c.post("/inspecciones", content=foto(CON_MOHO), headers=CLAVE).json()
+        assert (i["resultado"], i["probabilidades"]) == ("sin_modelo", {})
+        t = c.get("/tablero", headers=CLAVE).json()
+        assert (t["riesgo_promedio"], t["alertas"]) == (None, 0)
+        c.put(f"/inspecciones/{i['id']}/revision?etiqueta=moho", headers=CLAVE)
+        modulo.almacen.cache_clear()  # como si se cerrara y se volviera a abrir
+        t = c.get("/tablero", headers=CLAVE).json()
+        # Lo que marcó la persona se cuenta, pero no como acierto de un modelo que no existe
+        assert (t["por_estado"], t["confirmados"], t["alertas"]) == ({"moho": 1}, 0, 1)
+        url = "/" + t["ultimas"][0]["foto"]
+        assert c.get(url).headers["content-type"] == "image/jpeg"
+        assert c.get(url.split("?")[0]).status_code == 404
+    finally:
+        for f in (modulo.clasificador, modulo.almacen):
+            f.cache_clear()
+
+
+def test_without_model_aws_fails_instead_of_running_empty(tmp_path, monkeypatch):
+    monkeypatch.delenv("VISIONQC_LOCAL", raising=False)
+    monkeypatch.setenv("CARPETA_MODELO", str(tmp_path))
+    modulo.clasificador.cache_clear()
+    with pytest.raises(FileNotFoundError):
+        modulo.clasificador()

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cámara fija · VisionQC Panetones</title>
+<style>
+{{comun.css}}
+  main { max-width: 640px; margin: 0 auto; padding: 12px 12px 24px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  #visor { position: relative; overflow: hidden; border-radius: 12px; background: #000; }
+  #video { display: block; width: 100%; max-height: 66vh; object-fit: contain; }
+  #guia { position: absolute; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 2000px rgba(0,0,0,.45); pointer-events: none; }
+  #paso { margin: 12px 0 0; font-weight: 600; min-height: 1.5em; }
+  #resultado { margin-top: 12px; border-left: 10px solid var(--nada); }
+  #resultado.ok { border-color: var(--ok); } #resultado.moho, #resultado.deforme { border-color: var(--moho); } #resultado.revisar { border-color: var(--revisar); }
+  #veredicto { font-size: 1.75rem; font-weight: 700; line-height: 1.15; margin: 0; }
+  #automatico[aria-pressed=true], #linterna[aria-pressed=true] { background: #1d3a6e; border-color: #8db8ff; }
+  #disparar { min-height: 60px; font-size: 1.125rem; }
+  ol { margin: 8px 0 0; padding-left: 20px; } li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  {{entrada.html}}
+
+  <div id="app" hidden>
+    <header><h1 id="titulo">Cámara fija</h1><span class="chapa"><span id="luz" class="punto"></span><span id="vivo">Apagada</span></span></header>
+    <section id="preparar" class="caja">
+      <h2>Prepara la estación</h2>
+      <ol>
+        <li>Fija el celular en un soporte, mirando la corona del panetón.</li>
+        <li>Conéctalo al cargador, limpia el lente y deja la luz siempre igual.</li>
+        <li>Enciende la cámara y centra el panetón en el recuadro.</li>
+      </ol>
+      <div class="fila">
+        <div><label for="nombre">Nombre de la cámara</label><input id="nombre" type="text" maxlength="40" value="CAMARA-01" autocomplete="off"></div>
+        <div><label for="lote">Lote</label><input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off"></div>
+      </div>
+      <div class="fila"><button id="encender" type="button" class="principal">Encender cámara</button></div>
+    </section>
+    <section id="estacion" hidden>
+      <div id="visor"><video id="video" playsinline muted autoplay></video><div id="guia"></div></div>
+      <p id="paso" role="status"></p>
+      <div class="fila"><button id="disparar" type="button" class="principal">Tomar foto</button></div>
+      <div class="fila">
+        <button id="automatico" type="button" aria-pressed="false">Automático</button>
+        <button id="linterna" type="button" aria-pressed="false" hidden>Linterna</button>
+        <button id="apagar" type="button">Apagar</button>
+      </div>
+      <section id="resultado" class="caja" hidden aria-live="assertive">
+        <p id="veredicto"></p><p id="detalle" class="suave"></p>
+      </section>
+    </section>
+    <p id="error" class="error" role="alert" hidden></p>
+    <p id="ficha" class="suave"></p>
+  </div>
+</main>
+<script>
+{{comun.js}}
+// --- Disparo automático ---
+// Compara imágenes chicas en gris con la estación vacía. Dispara una vez cuando aparece algo y queda quieto,
+// y no vuelve a disparar hasta que la estación se vacía: así no cuenta dos veces el mismo panetón.
+class Disparador {
+  constructor({ quieto = 1000, cambio = 18, movimiento = 0.03, presente = 0.12, vacio = 0.06 } = {}) {
+    Object.assign(this, { quieto, cambio, movimiento, presente, vacio });
+    this.reiniciar();
+  }
+  reiniciar() { this.estado = "aprender"; this.fondo = this.previo = null; this.desde = 0; }
+  // Parte de la imagen que cambió. Resta el brillo medio: el celular ajusta la exposición solo
+  distinto(a, b) {
+    const m = v => v.reduce((s, x) => s + x, 0) / v.length, ma = m(a), mb = m(b);
+    let n = 0;
+    for (let i = 0; i < a.length; i++) if (Math.abs((a[i] - ma) - (b[i] - mb)) > this.cambio) n++;
+    return n / a.length;
+  }
+  paso(gris, ahora) {
+    const previo = this.previo; this.previo = gris;
+    if (!previo || this.distinto(gris, previo) > this.movimiento) { this.desde = ahora; return false; }
+    if (ahora - this.desde < this.quieto) return false;
+    if (this.estado === "aprender") { this.fondo = gris; this.estado = "espera"; return false; }
+    const d = this.distinto(gris, this.fondo);
+    if (this.estado === "espera" && d > this.presente) { this.estado = "retirar"; return true; }
+    if (d < this.vacio) { this.estado = "espera"; this.fondo = this.fondo.map((x, i) => x * 0.95 + gris[i] * 0.05); }
+    return false;
+  }
+}
+const PASOS = {
+  manual: "Centra el panetón en el recuadro y toma la foto.",
+  aprender: "Deja la estación vacía y quieta un momento.",
+  espera: "Listo. Pon un panetón en el recuadro.",
+  retirar: "Retira el panetón y pon el siguiente.",
+};
+const MARGEN = 0.86;  // el recuadro ocupa esta parte del lado corto
+const ANCHO = 40;
+const auto = new Disparador(), chico = document.createElement("canvas"), video = $("video");
+chico.width = chico.height = ANCHO;
+let flujo = null, enAuto = false, ocupada = false, pantalla = null, relojes = [];
+
+function recuadro() {
+  const lado = Math.round(Math.min(video.videoWidth, video.videoHeight) * MARGEN);
+  return [Math.round((video.videoWidth - lado) / 2), Math.round((video.videoHeight - lado) / 2), lado, lado];
+}
+function dibujarGuia() {
+  const k = Math.min(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight) || 0, [, , lado] = recuadro();
+  const px = lado * k;
+  Object.assign($("guia").style, { width: px + "px", height: px + "px",
+    left: (video.clientWidth - px) / 2 + "px", top: (video.clientHeight - px) / 2 + "px" });
+}
+function mostrarPaso() { $("paso").textContent = ocupada ? "Analizando…" : PASOS[enAuto ? auto.estado : "manual"]; }
+
+async function encender() {
+  mostrarError("error");
+  if (!navigator.mediaDevices?.getUserMedia)
+    throw new Error("Este navegador no deja usar la cámara aquí. Abre la dirección que empieza con https://.");
+  try {
+    flujo = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch (e) {
+    throw new Error(e.name === "NotAllowedError" ? "Falta el permiso de cámara. Permítelo en los ajustes del sitio y vuelve a encender."
+      : "No pude abrir la cámara. Cierra otras apps que la usen y vuelve a intentar.");
+  }
+  video.srcObject = flujo; await video.play();
+  const pista = flujo.getVideoTracks()[0];
+  pista.onended = () => { apagar(); mostrarError("error", new Error("La cámara se apagó. Enciéndela otra vez.")); };
+  $("linterna").hidden = !pista.getCapabilities?.().torch;
+  $("preparar").hidden = true; $("estacion").hidden = false; $("luz").className = "punto ok"; $("vivo").textContent = "En vivo";
+  $("titulo").textContent = $("nombre").value.trim().toUpperCase() || "CAMARA-01";
+  dibujarGuia(); mostrarPaso(); noDormir(); latir();
+  relojes = [setInterval(mirar, 250), setInterval(latir, 30000)];
+}
+function apagar() {
+  relojes.forEach(clearInterval); relojes = [];
+  flujo?.getTracks().forEach(t => { t.onended = null; t.stop(); }); flujo = null; video.srcObject = null;
+  pantalla?.release().catch(() => {}); pantalla = null; ponerAuto(false);
+  $("preparar").hidden = false; $("estacion").hidden = true; $("luz").className = "punto"; $("vivo").textContent = "Apagada";
+}
+// Que la pantalla no se apague mientras el celular está fijo
+async function noDormir() {
+  try { pantalla = await navigator.wakeLock.request("screen"); }
+  catch { $("ficha").textContent = "Este celular no deja mantener la pantalla encendida: quita el apagado automático en sus ajustes. " + $("ficha").dataset.modelo; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && flujo) { video.play().catch(() => {}); noDormir(); latir(); }
+});
+const latir = () => api("camaras/" + encodeURIComponent($("titulo").textContent), { method: "PUT" }).catch(() => {});
+
+function mirar() {
+  if (!enAuto || ocupada || video.readyState < 2) return;
+  const c = chico.getContext("2d", { willReadFrequently: true });
+  c.drawImage(video, ...recuadro(), 0, 0, ANCHO, ANCHO);
+  const p = c.getImageData(0, 0, ANCHO, ANCHO).data, gris = new Array(ANCHO * ANCHO);
+  for (let i = 0; i < gris.length; i++) gris[i] = 0.299 * p[4 * i] + 0.587 * p[4 * i + 1] + 0.114 * p[4 * i + 2];
+  if (auto.paso(gris, performance.now())) disparar(); else mostrarPaso();
+}
+function ponerAuto(si) {
+  enAuto = si; auto.reiniciar(); $("automatico").setAttribute("aria-pressed", si);
+  $("automatico").textContent = si ? "Automático: sí" : "Automático"; mostrarPaso();
+}
+async function disparar() {
+  if (ocupada || !video.videoWidth) return;
+  ocupada = true; $("disparar").disabled = true; mostrarError("error"); mostrarPaso();
+  const inicio = performance.now();
+  try {
+    const marco = recuadro(), lado = Math.min(1600, marco[2]), c = document.createElement("canvas");
+    c.width = c.height = lado; c.getContext("2d").drawImage(video, ...marco, 0, 0, lado, lado);
+    const foto = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9));
+    const datos = new URLSearchParams({ camara: $("titulo").textContent, lote: $("lote").value.trim() });
+    const r = await api("inspecciones?" + datos, { method: "POST", body: foto, headers: { "content-type": "image/jpeg" } });
+    const seg = ((performance.now() - inicio) / 1000).toFixed(1);
+    $("resultado").hidden = false; $("resultado").className = "caja " + r.resultado;
+    $("veredicto").textContent = r.resultado === "sin_modelo" ? "Foto guardada" : TEXTO[r.resultado];
+    $("detalle").textContent = [r.resultado === "sin_modelo" ? "Sin modelo: confírmala en el dashboard" : r.resultado === "moho" ? "Separa este panetón" : "",
+      "moho" in r.probabilidades && "Probabilidad de moho: " + pct(r.probabilidades.moho), r.lote, seg + " s"].filter(Boolean).join(" · ");
+  } catch (e) { mostrarError("error", new Error("Esta foto no se registró. " + (e instanceof TypeError ? "No hay conexión." : e.message))); }
+  finally { ocupada = false; $("disparar").disabled = false; mostrarPaso(); }
+}
+$("encender").onclick = () => encender().catch(e => mostrarError("error", e));
+$("apagar").onclick = apagar;
+$("disparar").onclick = disparar;
+$("automatico").onclick = () => ponerAuto(!enAuto);
+$("linterna").onclick = async () => {
+  const si = $("linterna").getAttribute("aria-pressed") !== "true";
+  try { await flujo.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: si }] }); $("linterna").setAttribute("aria-pressed", si); }
+  catch { mostrarError("error", new Error("No pude cambiar la linterna.")); }
+};
+addEventListener("resize", dibujarGuia); video.addEventListener("resize", dibujarGuia);
+pedirClave(m => { $("ficha").textContent = $("ficha").dataset.modelo = fichaModelo(m); });
+</script>
+</body>
+</html>

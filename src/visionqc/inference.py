@@ -13,6 +13,7 @@ from visionqc.preprocess import preprocess
 
 REVISAR = "revisar"
 OK = "ok"
+SIN_MODELO = "sin_modelo"
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,9 @@ class Umbrales:
 
 
 def decidir(probabilidades: dict[str, float], umbrales: Umbrales) -> str:
-    """Devuelve la clase de defecto, "ok" o "revisar"."""
+    """Devuelve la clase de defecto, "ok" o "revisar". Sin probabilidades no hay veredicto: "sin_modelo"."""
+    if not probabilidades:
+        return SIN_MODELO
     defectos = {k: p for k, p in probabilidades.items() if k != OK}
     peor = max(defectos, key=defectos.get)
     if sum(defectos.values()) >= umbrales.defecto:
@@ -68,3 +71,19 @@ class Clasificador:
             "recall_moho": moho.get("recall"),
             "precision_moho": moho.get("precision"),
         }
+
+
+class SinModelo:
+    """Para probar cámara y dashboard antes de entrenar: guarda la foto y no opina sobre ella."""
+
+    ficha = {
+        "arquitectura": "",
+        "clases": [],
+        "medido_con": SIN_MODELO,
+        "fotos_de_prueba": 0,
+        "recall_moho": None,
+        "precision_moho": None,
+    }
+
+    def probabilidades(self, imagen: Image.Image) -> dict[str, float]:
+        return {}
