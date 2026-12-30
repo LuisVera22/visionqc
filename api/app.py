@@ -51,8 +51,10 @@ def en_la_pc() -> bool:
 @lru_cache
 def clasificador() -> Clasificador | SinModelo:
     carpeta = Path(os.environ.get("CARPETA_MODELO", AQUI / "pesos"))
-    if en_la_pc() and not (carpeta / "model.onnx").exists():
-        return SinModelo()  # solo en la PC: en AWS, sin modelo no hay despliegue
+    # En AWS hay que pedirlo a propósito (SIN_MODELO=1): si falta el modelo por error, la API debe fallar
+    se_permite = en_la_pc() or os.environ.get("SIN_MODELO") == "1"
+    if se_permite and not (carpeta / "model.onnx").exists():
+        return SinModelo()
     return Clasificador(carpeta)
 
 
@@ -71,8 +73,19 @@ def umbrales() -> Umbrales:
     )
 
 
+@lru_cache
+def clave_guardada(parametro: str) -> str:
+    """La clave vive en Parameter Store. Se lee una vez por instancia de Lambda."""
+    import boto3
+
+    ssm = boto3.client("ssm", region_name=os.environ["AWS_REGION"])
+    return ssm.get_parameter(Name=parametro, WithDecryption=True)["Parameter"]["Value"].strip()
+
+
 def exigir_clave(x_clave: Annotated[str, Header()] = "") -> None:
     esperada = os.environ.get("CLAVE_ACCESO", "")
+    if not esperada and (parametro := os.environ.get("PARAMETRO_CLAVE")):
+        esperada = clave_guardada(parametro)
     if not esperada:  # mal configurada: se cierra, no se abre
         raise HTTPException(503, "La API no tiene clave de acceso configurada.")
     if not hmac.compare_digest(x_clave.encode(), esperada.encode()):

@@ -1,0 +1,182 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Piloto VisionQC. API Gateway, Lambda (imagen Docker), S3 y DynamoDB. La direccion no cambia al poner otro modelo.
+
+Parameters:
+  Imagen:
+    Description: Imagen de la API en ECR, con su etiqueta (la construye CodeBuild)
+    Type: String
+  ParametroClave:
+    Description: Parametro SecureString de Parameter Store con la clave de acceso a las pantallas
+    Type: String
+    Default: /visionqc/acceso
+  Correo:
+    Description: Opcional. Correo para los avisos de gasto; sin correo no se crea la alerta
+    Type: String
+    Default: ""
+  PresupuestoUsd:
+    Type: Number
+    Default: 20
+  UmbralDefecto:
+    Type: String
+    Default: "0.5"
+  UmbralOk:
+    Type: String
+    Default: "0.85"
+
+Conditions:
+  HayCorreo: !Not [!Equals [!Ref Correo, ""]]
+
+Resources:
+  Fotos:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  SoloHttps:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Fotos
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SoloHTTPS
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Fotos.Arn, !Sub "${Fotos.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  Inspecciones:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: id, AttributeType: S }
+        - { AttributeName: lote, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: id, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: por_lote
+          Projection: { ProjectionType: ALL }
+          KeySchema:
+            - { AttributeName: lote, KeyType: HASH }
+            - { AttributeName: id, KeyType: RANGE }
+
+  Registro:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/visionqc-piloto
+      RetentionInDays: 14
+
+  Rol:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - { Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: "sts:AssumeRole" }
+      Policies:
+        - PolicyName: minimo
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Registro.Arn
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject]
+                Resource: !Sub "${Fotos.Arn}/inspecciones/*"
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Query]
+                Resource: [!GetAtt Inspecciones.Arn, !Sub "${Inspecciones.Arn}/index/por_lote"]
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ParametroClave}"
+
+  Api:
+    Type: AWS::Lambda::Function
+    DependsOn: Registro
+    Properties:
+      FunctionName: visionqc-piloto
+      Role: !GetAtt Rol.Arn
+      PackageType: Image
+      Code: { ImageUri: !Ref Imagen }
+      Architectures: [x86_64]
+      MemorySize: 2048 # más memoria también da más CPU: baja el tiempo por foto
+      Timeout: 29 # API Gateway corta a los 30 s
+      Environment:
+        Variables:
+          TABLA: !Ref Inspecciones
+          BUCKET: !Ref Fotos
+          PARAMETRO_CLAVE: !Ref ParametroClave
+          UMBRAL_DEFECTO: !Ref UmbralDefecto
+          UMBRAL_OK: !Ref UmbralOk
+
+  Puerta:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: visionqc-piloto
+      ProtocolType: HTTP
+
+  Integracion:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Puerta
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Api.Arn
+      PayloadFormatVersion: "2.0"
+
+  Ruta:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Puerta
+      RouteKey: $default
+      Target: !Sub integrations/${Integracion}
+
+  Etapa:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Puerta
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: # protege el gasto y frena intentos de adivinar la clave
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
+
+  Permiso:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Api
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Puerta}/*/*"
+
+  Alerta:
+    Type: AWS::Budgets::Budget
+    Condition: HayCorreo
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref PresupuestoUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 50 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref Correo }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref Correo }]
+
+Outputs:
+  Direccion:
+    Value: !Sub "https://${Puerta}.execute-api.${AWS::Region}.${AWS::URLSuffix}/"
+  Fotos:
+    Value: !Ref Fotos

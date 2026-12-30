@@ -2,8 +2,10 @@
 # Corre DENTRO de CodeBuild (ver taller.yaml). Lo lanza infra/nube.sh; no hace falta ejecutarlo a mano.
 #   MODO=entrenar  descarga datos públicos, entrena, guarda el modelo en S3 y construye la imagen
 #   MODO=imagen    reutiliza el modelo de CORRIDA y solo construye la imagen
+#   MODO=sin_modelo  construye la imagen sin modelo: las pantallas funcionan y nadie da veredictos
 set -euo pipefail
 
+SIN_MODELO=0
 CONFIG=(--config configs/piloto.yaml)
 
 if [ "$MODO" = entrenar ]; then
@@ -39,6 +41,9 @@ if [ "$MODO" = entrenar ]; then
   aws s3 cp data/catalog.csv "s3://$ARTEFACTOS/corridas/$CORRIDA/catalog.csv" --only-show-errors
   echo "Modelo guardado en s3://$ARTEFACTOS/corridas/$CORRIDA/"
   visionqc "${CONFIG[@]}" publicar --corrida "$salida"
+elif [ "$MODO" = sin_modelo ]; then
+  SIN_MODELO=1
+  CORRIDA=sin-modelo-$(date -u +%Y%m%d)
 else
   [ -n "$CORRIDA" ] || { echo "ERROR: falta CORRIDA"; exit 1; }
   aws s3 cp --recursive "s3://$ARTEFACTOS/corridas/$CORRIDA/" api/pesos/ --exclude "*" \
@@ -49,11 +54,15 @@ echo "== Construir la imagen"
 etiqueta="$CORRIDA-$(date -u +%H%M%S)"
 # Lambda no acepta los manifiestos con "provenance" que Docker puede agregar
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
-docker build --platform linux/amd64 -f api/Dockerfile -t "$ECR:$etiqueta" .
+docker build --platform linux/amd64 --build-arg "SIN_MODELO=$SIN_MODELO" -f api/Dockerfile -t "$ECR:$etiqueta" .
 aws ecr get-login-password | docker login --username AWS --password-stdin "${ECR%%/*}"
 docker push -q "$ECR:$etiqueta"
+# La plantilla viaja junto a la imagen: así se despliega lo que corresponde a ese código
+aws s3 cp infra/piloto.yaml "s3://$ARTEFACTOS/corridas/$CORRIDA/piloto.yaml" --only-show-errors
 echo "$ECR:$etiqueta" > imagen.txt
 aws s3 cp imagen.txt "s3://$ARTEFACTOS/corridas/$CORRIDA/imagen.txt" --only-show-errors
-echo "$CORRIDA" > ultima.txt
-aws s3 cp ultima.txt "s3://$ARTEFACTOS/corridas/ultima.txt" --only-show-errors
+if [ "$SIN_MODELO" = 0 ]; then
+  echo "$CORRIDA" > ultima.txt
+  aws s3 cp ultima.txt "s3://$ARTEFACTOS/corridas/ultima.txt" --only-show-errors
+fi
 echo "== Listo: $ECR:$etiqueta"

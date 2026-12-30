@@ -250,9 +250,29 @@ def test_local_station_without_model_gives_no_verdict(tmp_path, monkeypatch):
             f.cache_clear()
 
 
+def test_key_can_live_in_parameter_store(cliente, monkeypatch):
+    for k in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(k, "prueba")
+    monkeypatch.delenv("CLAVE_ACCESO")
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
+    monkeypatch.setenv("PARAMETRO_CLAVE", "/visionqc/acceso")
+    modulo.clave_guardada.cache_clear()
+    with mock_aws():
+        boto3.client("ssm", region_name="us-east-1").put_parameter(
+            Name="/visionqc/acceso", Value="otra", Type="SecureString"
+        )
+        assert cliente.get("/modelo", headers={"x-clave": "otra"}).status_code == 200
+        assert cliente.get("/modelo", headers=CLAVE).status_code == 401
+    modulo.clave_guardada.cache_clear()
+
+
 def test_without_model_aws_fails_instead_of_running_empty(tmp_path, monkeypatch):
     monkeypatch.delenv("VISIONQC_LOCAL", raising=False)
+    monkeypatch.delenv("SIN_MODELO", raising=False)
     monkeypatch.setenv("CARPETA_MODELO", str(tmp_path))
     modulo.clasificador.cache_clear()
     with pytest.raises(FileNotFoundError):
         modulo.clasificador()
+    monkeypatch.setenv("SIN_MODELO", "1")
+    assert modulo.clasificador().ficha["medido_con"] == "sin_modelo"
+    modulo.clasificador.cache_clear()

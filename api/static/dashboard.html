@@ -92,11 +92,11 @@
 </main>
 <script>
 {{comun.js}}
-const CADA = 4000;
+const CADA = 4000, CADA_QUIETO = 15000, QUIETO = 120000;  // tras 2 minutos sin novedades consulta menos: baja el gasto
 const RIESGO = { bajo: "Riesgo bajo", medio: "Riesgo medio", alto: "Riesgo alto" };
 const GRUPOS = [["ok", "Conformes"], ["moho", "Con moho"], ["deforme", "Deformes"], ["revisar", "Por revisar"], ["sin_modelo", "Sin veredicto"]];
 const COLOR = { ok: "--ok", moho: "--moho", deforme: "--serie", revisar: "--revisar", sin_modelo: "--nada" };
-let huella = "", primera = null, reloj = 0, turno = 0;
+let huella = "", primera = null, reloj = 0, turno = 0, novedad = Date.now(), consultado = 0;
 
 const crear = (etiqueta, texto, clase) => Object.assign(document.createElement(etiqueta), { textContent: texto ?? "", className: clase ?? "" });
 function consulta() {
@@ -108,6 +108,7 @@ function consulta() {
 const hora = (f, corto) => new Date(f).toLocaleString("es-PE", corto ? { timeStyle: "short" } : { dateStyle: "short", timeStyle: "medium" });
 
 async function refrescar() {
+  consultado = Date.now();
   const mio = ++turno, q = consulta(); q.set("por", $("periodo").value === "0" ? "hora" : "dia");
   try {
     const t = await api("tablero?" + q);
@@ -125,7 +126,7 @@ function pintar(t) {
     ? t.camaras.map(c => `${c.nombre}: ${c.activa ? "activa" : "sin señal desde " + hora(c.visto, true)}`).join(" · ") : "Ninguna cámara encendida todavía";
   const nueva = JSON.stringify([t.total, t.serie, t.ultimas.map(i => [i.id, i.revision]), t.por_estado]);
   if (nueva === huella) return;
-  huella = nueva;
+  huella = nueva; novedad = Date.now();
   const n = k => t.por_estado[k] || 0, de = k => t.total ? pct(n(k) / t.total) + " del total" : "Sin inspecciones";
   $("n-total").textContent = t.total + (t.total >= t.tope ? "+" : ""); $("nota-total").textContent = t.total >= t.tope ? `Se muestran las últimas ${t.tope}` : "En el periodo";
   $("n-ok").textContent = n("ok"); $("nota-ok").textContent = de("ok");
@@ -217,7 +218,10 @@ document.addEventListener("visibilitychange", () => { if (reloj && document.visi
 pedirClave(async m => {
   $("ficha").textContent = fichaModelo(m); await refrescar();
   // En segundo plano no consulta: no gasta llamadas mientras nadie mira
-  reloj ||= setInterval(() => { if (!$("app").hidden && document.visibilityState === "visible") refrescar(); }, CADA);
+  reloj ||= setInterval(() => {
+    const espera = Date.now() - novedad > QUIETO ? CADA_QUIETO : CADA;
+    if (!$("app").hidden && document.visibilityState === "visible" && Date.now() - consultado >= espera - 100) refrescar();
+  }, CADA);
 });
 </script>
 </body>
