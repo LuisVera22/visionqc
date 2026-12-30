@@ -38,6 +38,7 @@ MAX_PIXELES = 40_000_000
 LADO_GUARDADO = 1600
 RESUMEN_MAX = 1000
 CAMARA_VIVA = timedelta(seconds=75)  # el celular avisa cada 30 s
+PARTES = ("cabeza.html", "comun.css", "comun.js", "iconos.html", "entrada.html", "marco.html")
 NOMBRE = re.compile(r"[A-Z0-9][A-Z0-9_-]{0,39}")
 ID = re.compile(r"\d{8}T\d{12}Z-[0-9a-f]{8}")  # fecha de la foto en UTC y ocho letras al azar
 ESPERA_MAX = timedelta(days=30)  # cuánto puede tardar en llegar una foto que quedó en el celular
@@ -190,7 +191,7 @@ privado = APIRouter(dependencies=[Depends(exigir_clave)])
 def pagina(nombre: str) -> str:
     """Una sola respuesta por pantalla: lo común (estilo, clave, llamadas) se inserta aquí."""
     html = (AQUI / "static" / f"{nombre}.html").read_text(encoding="utf-8")
-    for parte in ("comun.css", "comun.js", "entrada.html"):
+    for parte in PARTES:
         html = html.replace(f"{{{{{parte}}}}}", (AQUI / "static" / parte).read_text(encoding="utf-8"))
     return html
 

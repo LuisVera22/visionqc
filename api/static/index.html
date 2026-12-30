@@ -1,76 +1,78 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{{cabeza.html}}
 <title>VisionQC Panetones</title>
 <style>
-{{comun.css}}
-  main { max-width: 960px; margin: 0 auto; padding: 20px 16px 48px; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); margin-bottom: 16px; }
+  .hola { margin: 8px 0 16px; }
+  .accesos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); margin-bottom: 16px; }
+  a.kpi { grid-template-columns: auto 1fr; align-items: center; gap: 16px; min-height: 92px; text-decoration: none; } a.kpi .i { width: 36px; height: 36px; } a.kpi strong { display: block; font-size: 1.125rem; font-weight: 600; } a.kpi span { font-size: .875rem; }
+  .cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin: 16px 0; align-items: start; }
   .boton input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  nav { margin: 0 0 16px; }
-  #foto { width: 100%; max-height: 320px; object-fit: contain; border-radius: 8px; background: var(--hundido); }
-  #veredicto { font-size: 1.5rem; font-weight: 700; margin: 12px 0 0; }
-  .t-ok { color: var(--texto-ok); } .t-moho, .t-deforme { color: var(--texto-moho); } .t-revisar { color: var(--revisar); }
-  .cifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
-  .cifras dt { font-size: .8125rem; color: var(--suave); } .cifras dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--borde); }
-  li img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; flex: none; }
-  li div { min-width: 0; } li strong { display: block; } li span { font-size: .875rem; color: var(--suave); overflow-wrap: anywhere; }
+  #captura .fila, #captura .suave { margin-top: 12px; }
+  #foto { width: 100%; max-height: 340px; object-fit: contain; border-radius: var(--r-m); background: var(--hundido); }
+  #resultado > * + * { margin-top: 12px; }
+  .cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 12px; } .cifras div { padding: 12px 16px; border-radius: var(--r-m); background: var(--hundido); }
+  .cifras dt { display: flex; align-items: center; gap: 8px; font-size: .8125rem; } .cifras dd { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.33; font-variant-numeric: tabular-nums; }
+  #lista li { display: flex; gap: 12px; align-items: center; padding: 8px 12px 8px 8px; border-radius: var(--r-m); } #lista li:nth-child(odd) { background: var(--hundido); }
+  #lista img { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; flex: none; } #lista div { min-width: 0; flex: 1; font-size: .875rem; overflow-wrap: anywhere; } #lista strong { display: block; font-weight: 600; }
 </style>
 </head>
 <body>
-<main>
+  {{iconos.html}}
   {{entrada.html}}
 
-  <div id="app" hidden>
-    <header><h1>VisionQC Panetones</h1><button id="salir" type="button">Salir</button></header>
-    <nav class="fila"><a class="boton" href="camara">Cámara fija</a><a class="boton" href="dashboard">Dashboard</a></nav>
-    <section class="caja aviso"><p id="ficha"></p></section>
-    <div class="cols">
-      <section class="caja" id="captura">
-        <h2>Inspeccionar un panetón</h2>
-        <label for="lote">Lote</label>
-        <input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off">
-        <div class="fila">
-          <label class="boton principal">Tomar foto<input id="camara" type="file" accept="image/*" capture="environment"></label>
-          <label class="boton">Elegir foto<input id="archivo" type="file" accept="image/*"></label>
-        </div>
-        <p class="suave">Quita la bolsa y acércate: la corona del panetón debe llenar la foto, con buena luz.</p>
-        <p id="estado" class="suave" role="status"></p>
-        <p id="error" class="error" role="alert" hidden></p>
-      </section>
-      <section class="caja" id="resultado" hidden>
-        <img id="foto" alt="Foto inspeccionada">
-        <p id="veredicto" role="status"></p>
-        <p id="detalle" class="suave"></p>
-        <p class="suave">¿Qué era en realidad?</p>
-        <div class="fila" id="revision">
-          <button type="button" data-etiqueta="ok">Sano</button>
-          <button type="button" data-etiqueta="moho">Con moho</button>
-        </div>
-      </section>
+  <div id="app" class="app" hidden>
+    {{marco.html}}
+    <main class="contenido">
+      <div class="hola"><h1>Inspección de panetones</h1><p class="suave">Elige qué hace este dispositivo.</p></div>
+      <div class="rejilla accesos">
+        <a class="kpi azul" href="camara"><svg class="i"><use href="#i-camara"/></svg><div><strong>Cámara fija</strong><span>Este celular toma las fotos en la estación</span></div></a>
+        <a class="kpi" href="dashboard"><svg class="i"><use href="#i-tablero"/></svg><div><strong>Dashboard</strong><span>Este dispositivo muestra resultados y alertas</span></div></a>
+      </div>
+      <section class="aviso"><svg class="i"><use href="#i-info"/></svg><p id="ficha"></p></section>
+      <div class="rejilla cols">
+        <section class="caja" id="captura">
+          <header><h2>Inspeccionar un panetón a mano</h2></header>
+          <label for="lote">Lote</label>
+          <input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off">
+          <div class="fila">
+            <label class="boton principal"><svg class="i"><use href="#i-camara"/></svg>Tomar foto<input id="camara" type="file" accept="image/*" capture="environment"></label>
+            <label class="boton"><svg class="i"><use href="#i-imagen"/></svg>Elegir foto<input id="archivo" type="file" accept="image/*"></label>
+          </div>
+          <p class="suave">Quita la bolsa y acércate: la corona del panetón debe llenar la foto, con buena luz.</p>
+          <p id="estado" class="suave" role="status"></p>
+          <p id="error" class="error" role="alert" hidden></p>
+        </section>
+        <section class="caja" id="resultado" hidden>
+          <img id="foto" alt="Foto inspeccionada">
+          <div id="veredicto" class="veredicto" role="status"></div>
+          <p id="detalle" class="suave"></p>
+          <p class="rotulo">¿Qué era en realidad?</p>
+          <div class="opciones" id="revision">
+            <button type="button" class="ok" data-etiqueta="ok" aria-pressed="false">Sano</button>
+            <button type="button" class="moho" data-etiqueta="moho" aria-pressed="false">Con moho</button>
+          </div>
+        </section>
+        <section class="caja">
+          <header><h2 id="titulo-resumen">Resumen</h2></header>
+          <dl class="cifras">
+            <div><dt>Inspeccionados</dt><dd id="n-total">0</dd></div>
+            <div><dt><span class="punto ok"></span>Sin moho visible</dt><dd id="n-ok">0</dd></div>
+            <div><dt><span class="punto moho"></span>Moho detectado</dt><dd id="n-moho">0</dd></div>
+            <div><dt><span class="punto revisar"></span>Revisar a mano</dt><dd id="n-revisar">0</dd></div>
+          </dl>
+          <p id="aciertos" class="suave"></p>
+        </section>
+      </div>
       <section class="caja">
-        <h2 id="titulo-resumen">Resumen</h2>
-        <dl class="cifras">
-          <div><dt>Total</dt><dd id="n-total">0</dd></div>
-          <div><dt>Sin moho</dt><dd id="n-ok" class="t-ok">0</dd></div>
-          <div><dt>Con moho</dt><dd id="n-moho" class="t-moho">0</dd></div>
-          <div><dt>Revisar</dt><dd id="n-revisar" class="t-revisar">0</dd></div>
-        </dl>
-        <p id="aciertos" class="suave"></p>
+        <header><h2>Últimas inspecciones</h2></header>
+        <ul id="lista"></ul>
+        <div id="vacia" class="vacio"><svg class="i"><use href="#i-imagen"/></svg>Todavía no hay inspecciones. Toma la primera foto.</div>
       </section>
-    </div>
-    <section class="caja">
-      <h2>Últimas inspecciones</h2>
-      <ul id="lista"></ul>
-      <p id="vacia" class="suave">Todavía no hay inspecciones. Toma la primera foto.</p>
-    </section>
+      <p class="credito">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a>.</p>
+    </main>
   </div>
-</main>
 <script>
 {{comun.js}}
 let actual = null, espera = 0;
@@ -88,13 +90,11 @@ async function refrescar() {
     : "Confirma qué era cada panetón para medir los aciertos.";
   $("vacia").hidden = items.length > 0;
   $("lista").replaceChildren(...items.map(i => {
-    const li = document.createElement("li"), img = document.createElement("img"), div = document.createElement("div");
-    const t = document.createElement("strong"), d = document.createElement("span");
+    const li = crear("li"), img = crear("img"), div = crear("div");
     img.src = i.foto; img.alt = ""; img.loading = "lazy";
-    t.textContent = TEXTO[i.resultado]; t.className = "t-" + i.resultado;
-    d.textContent = [i.lote, new Date(i.fecha).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" }),
-      "moho" in i.probabilidades && "moho " + pct(i.probabilidades.moho), i.revision && "era " + REAL[i.revision]].filter(Boolean).join(" · ");
-    div.append(t, d); li.append(img, div); return li;
+    div.append(crear("strong", i.lote), crear("span", [new Date(i.fecha).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" }),
+      "moho" in i.probabilidades && "moho " + pct(i.probabilidades.moho), i.revision && "era " + REAL[i.revision]].filter(Boolean).join(" · "), "suave"));
+    li.append(img, div, pastilla(i.resultado, TEXTO[i.resultado], ICONO[i.resultado])); return li;
   }));
 }
 // Se reduce en el celular: sube más rápido, corrige el giro y no envía la ubicación de la foto
@@ -108,8 +108,7 @@ async function preparar(archivo) {
   return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9));
 }
 function marcar(etiqueta) {
-  for (const b of $("revision").children) b.setAttribute("aria-pressed", b.dataset.etiqueta === etiqueta),
-    b.classList.toggle("principal", b.dataset.etiqueta === etiqueta);
+  for (const b of $("revision").children) b.setAttribute("aria-pressed", b.dataset.etiqueta === etiqueta);
 }
 async function inspeccionar(e) {
   const archivo = e.target.files[0]; e.target.value = "";
@@ -121,16 +120,16 @@ async function inspeccionar(e) {
     const r = await api("inspecciones?" + consulta(), { method: "POST", body: foto, headers: { "content-type": "image/jpeg" } });
     actual = r.id;
     URL.revokeObjectURL($("foto").src); $("foto").src = URL.createObjectURL(foto);
-    $("veredicto").textContent = TEXTO[r.resultado]; $("veredicto").className = "t-" + r.resultado;
+    $("veredicto").className = "veredicto " + r.resultado; $("veredicto").replaceChildren(icono(ICONO[r.resultado]), crear("strong", TEXTO[r.resultado]));
     $("detalle").textContent = `${"moho" in r.probabilidades ? `Probabilidad de moho: ${pct(r.probabilidades.moho)} · ` : ""}Lote ${r.lote}`;
     marcar(null); $("resultado").hidden = false;
+    $("resultado").scrollIntoView({ block: "nearest", behavior: "smooth" });
     await refrescar();
   } catch (err) { mostrarError("error", err); }
   finally { $("captura").classList.remove("ocupado"); $("estado").textContent = ""; }
 }
 $("camara").onchange = $("archivo").onchange = inspeccionar;
 $("lote").onchange = () => refrescar().catch(e => mostrarError("error", e));
-$("salir").onclick = salir;
 $("revision").onclick = async e => {
   const etiqueta = e.target.dataset.etiqueta; if (!etiqueta || !actual) return;
   try { await api(`inspecciones/${actual}/revision?etiqueta=${etiqueta}`, { method: "PUT" }); marcar(etiqueta); await refrescar(); }

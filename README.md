@@ -24,7 +24,7 @@ src/visionqc/
   train.py       entrenamiento en dos etapas + export ONNX
   inference.py   modelo ONNX y regla de decisión (la usan la API y `visionqc probar`)
   cli.py         comandos `visionqc ...`
-api/             FastAPI + ONNX Runtime para Lambda, y la pantalla web
+api/             FastAPI + ONNX Runtime para Lambda, y las pantallas web (diseño: docs/DISENO.md)
 infra/           CloudFormation, y nube.sh para entrenar y desplegar desde CloudShell
 tests/           pytest (no requiere torch)
 .github/workflows/ci.yml   lint + tests en cada push
@@ -123,3 +123,8 @@ git commit -m "Estructura inicial: datos, split por panetón y entrenamiento"
 git remote add origin https://github.com/<usuario>/<repo>.git
 git push -u origin main
 ```
+
+## Créditos
+
+El diseño de las pantallas está adaptado de [SnowUI](https://snowui.byewind.com), de ByeWind. Detalle en
+[docs/DISENO.md](docs/DISENO.md).

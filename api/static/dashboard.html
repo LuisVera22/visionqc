@@ -1,104 +1,120 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+{{cabeza.html}}
 <title>Dashboard · VisionQC Panetones</title>
 <style>
-{{comun.css}}
-  main { max-width: 1280px; margin: 0 auto; padding: 16px; }
-  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; } .filtros > div { width: 150px; }
-  .rejilla { display: grid; gap: 12px; margin-bottom: 12px; }
-  .r4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .r2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-  .dato .rotulo { font-size: .875rem; color: var(--suave); margin: 0; } .dato .valor { font-size: 2rem; font-weight: 700; line-height: 1.2; margin: 2px 0; }
-  .dato .nota { font-size: .8125rem; color: var(--suave); margin: 0; }
-  .dato .chapa { font-size: 1.5rem; font-weight: 700; } .dato .punto { width: 14px; height: 14px; }
-  #ultima { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  #ultima img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--hundido); }
-  #u-veredicto { font-size: 1.5rem; font-weight: 700; line-height: 1.2; margin: 8px 0; }
-  .barra { display: flex; gap: 2px; height: 28px; margin: 4px 0 12px; } .barra span { border-radius: 4px; min-width: 4px; }
-  .leyenda { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; } .leyenda li { display: flex; gap: 8px; align-items: center; } .leyenda b { margin-left: auto; }
-  svg { display: block; width: 100%; height: auto; } svg text { fill: var(--suave); font-size: 12px; }
-  .columna:hover path, .columna:focus path { fill: #9cc4ff; }
-  .tabla { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
-  th { text-align: left; font-size: .8125rem; font-weight: 600; color: var(--suave); } th, td { padding: 8px 12px 8px 0; border-top: 1px solid var(--borde); white-space: nowrap; }
-  thead th { border-top: 0; } td img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; display: block; }
-  #alertas { list-style: none; margin: 0; padding: 0; } #alertas li { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--borde); } #alertas li:first-child { border-top: 0; padding-top: 0; }
-  #alertas img { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; } #alertas .que { flex: 1 1 220px; min-width: 0; } #alertas strong { display: block; } #alertas .fila { margin: 0; flex: 1 1 300px; }
-  td button { min-height: 36px; padding: 6px 12px; font-size: .875rem; }
-  @media (max-width: 520px) { #ultima { grid-template-columns: 1fr; } .filtros > div { width: auto; flex: 1 1 130px; } }
+  .titulo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 24px; margin: 0 0 16px; }
+  .titulo h1 { align-self: center; } .titulo .estado { order: 1; flex: 1 1 100%; } .estado { display: flex; flex-wrap: wrap; gap: 8px; } #camaras { display: contents; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .filtros > div { flex: 1 1 130px; max-width: 170px; }
+  #app .aviso { margin-bottom: 16px; } #error { margin-bottom: 16px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; } .mitad { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); margin-bottom: 16px; }
+  .extras { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin-bottom: 16px; }
+  .extra { display: flex; gap: 16px; align-items: center; } .extra > .i { width: 48px; height: 48px; padding: 12px; border-radius: var(--r-m); background: var(--hundido); } .extra .valor { font-size: 1.25rem; font-weight: 600; line-height: 1.4; } .extra .nota { font-size: .8125rem; color: var(--suave); }
+
+  #ultima { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #u-foto { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-m); background: var(--hundido); }
+  #ultima > div { display: grid; gap: 14px; } .datos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 16px; margin: 0; } .datos dt { font-size: .8125rem; color: var(--suave); } .datos dd { margin: 0; font-size: .9375rem; overflow-wrap: anywhere; }
+  .prob { display: grid; gap: 6px; font-size: .875rem; } .prob p { display: flex; justify-content: space-between; gap: 8px; }
+
+  #alertas { display: grid; gap: 8px; max-height: 560px; overflow-y: auto; } #alertas li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: var(--r-m); background: var(--hundido); }
+  #alertas img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; } #alertas .que { display: grid; gap: 4px; align-content: start; justify-items: start; } #alertas .fila { grid-column: 1 / -1; } #alertas .fila button { flex: 1 1 100px; padding: 8px 10px; } #alertas button:not(.principal) { background: var(--elevado); }
+
+  .dona { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; } .dona > div { position: relative; width: 168px; margin: 0 auto; } .dona svg { display: block; width: 100%; } .dona circle { fill: none; stroke-width: 16; }
+  .dona > div p { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: .8125rem; color: var(--suave); } .dona > div strong { font-size: 1.75rem; line-height: 1.2; font-weight: 600; color: var(--texto); }
+  .leyenda { flex: 1 1 200px; display: grid; gap: 4px; } .leyenda li { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: .9375rem; } .leyenda .i { width: 18px; height: 18px; color: var(--color-texto); } .leyenda b { margin-left: auto; font-weight: 600; } .leyenda .punto { width: 12px; height: 12px; border-radius: 4px; }
+
+  #serie { position: relative; height: 200px; margin-left: 32px; } #serie .linea { position: absolute; left: 0; right: 0; border-top: 1px solid var(--borde); font-size: .75rem; color: var(--suave); } #serie .linea span { position: absolute; right: 100%; top: 0; transform: translateY(-50%); padding-right: 8px; }
+  #serie .barras { position: absolute; inset: 0 0 24px; display: flex; } #serie .col { position: relative; flex: 1; display: flex; align-items: end; justify-content: center; border-radius: 8px; outline-offset: -2px; }
+  #serie .col i { width: calc(100% - 4px); max-width: 44px; border-radius: 8px 8px 0 0; background: var(--serie-suave); } #serie .col.ahora i, #serie .col:hover i, #serie .col:focus i { background: var(--serie); }
+  #serie .col small { position: absolute; top: calc(100% + 4px); font-size: .75rem; color: var(--suave); white-space: nowrap; }
+  #serie .col em { position: absolute; z-index: 2; bottom: calc(var(--alto) + 6px); padding: 4px 12px; border-radius: 14px; background: #1c1c1e; color: #fff; font: 600 .8125rem/1.4 inherit; font-family: inherit; font-style: normal; white-space: nowrap; opacity: 0; pointer-events: none; } #serie .col:hover em, #serie .col:focus em { opacity: 1; }
+  #serie .col:first-child em { left: 0; } #serie .col:last-child em { right: 0; }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9375rem; } th { text-align: left; font-size: .8125rem; font-weight: 400; color: var(--suave); padding: 0 12px 8px; }
+  td { padding: 8px 12px; } tbody tr:nth-child(odd) td { background: var(--hundido); } tbody td:first-child { border-radius: var(--r-m) 0 0 var(--r-m); } tbody td:last-child { border-radius: 0 var(--r-m) var(--r-m) 0; }
+  td img { width: 48px; height: 48px; object-fit: cover; border-radius: 12px; } td .menor { display: block; white-space: nowrap; font-size: .8125rem; color: var(--suave); } td .pareja { display: flex; gap: 6px; } .modelo .menor { margin-top: 2px; } td button { padding: 6px 14px; font-size: .875rem; } tbody tr:nth-child(odd) button { background: var(--elevado); }
+  .pie-tabla { margin-top: 12px; }
+  @media (max-width: 1180px) { /* La tabla pasa a fichas: nada se corta ni hay que deslizar de lado */
+    thead { display: none; } tbody { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); } tbody tr { display: grid; grid-template-columns: 72px repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px 12px; padding: 12px; border-radius: var(--r-m); background: var(--hundido); }
+    tbody tr:nth-child(n) td { padding: 0; background: none; border-radius: 0; } tbody tr:nth-child(n) button { background: var(--elevado); } td img { width: 72px; height: 72px; } td:first-child { grid-row: span 3; } td[data-rotulo]::before { content: attr(data-rotulo); display: block; font-size: .8125rem; color: var(--suave); } td.ancho { grid-column: 2 / -1; } td.nivel { grid-column: 1 / 3; } td.todo { grid-column: 1 / -1; } td.todo button { flex: 1; } td.modelo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; } td:empty { display: none; }
+  }
+  @media (max-width: 520px) { #ultima { grid-template-columns: 1fr; } #u-foto { aspect-ratio: 4 / 3; } .filtros { width: 100%; } .filtros > div { max-width: none; } #exportar { flex: none; width: 48px; padding: 0; } #exportar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .kpis { grid-template-columns: 1fr 1fr; gap: 12px; } .kpi { padding: 14px; } .kpi .cabeza { font-size: .875rem; gap: 4px; } .kpi .cabeza span { width: 28px; } #alertas li { padding: 10px; } #alertas .fila button { flex-basis: 84px; padding: 8px 4px; font-size: .875rem; } #alertas { max-height: none; } }
 </style>
 </head>
 <body>
-<main>
+  {{iconos.html}}
   {{entrada.html}}
 
-  <div id="app" hidden>
-    <header>
-      <div><h1>Dashboard de inspecciones</h1>
-        <p class="suave chapa"><span id="luz" class="punto"></span><span id="conexion">Conectando…</span></p>
-        <p id="camaras" class="suave" style="margin-top:0"></p></div>
-      <div class="filtros">
-        <div><label for="periodo">Periodo</label><select id="periodo"><option value="0">Hoy</option><option value="6">Últimos 7 días</option><option value="29">Últimos 30 días</option></select></div>
-        <div><label for="lote">Lote</label><input id="lote" type="text" maxlength="40" placeholder="Todos" autocomplete="off"></div>
-        <button id="exportar" type="button" class="principal">Exportar reporte</button>
-      </div>
-    </header>
-    <section class="caja aviso"><p id="ficha"></p></section>
-    <p id="error" class="error" role="alert" hidden></p>
-    <p id="error-accion" class="error" role="alert" hidden></p>
-
-    <div class="rejilla r4">
-      <div class="caja dato"><p class="rotulo">Muestras inspeccionadas</p><p class="valor" id="n-total">0</p><p class="nota" id="nota-total"></p></div>
-      <div class="caja dato"><p class="rotulo">Productos conformes</p><p class="valor" id="n-ok">0</p><p class="nota" id="nota-ok"></p></div>
-      <div class="caja dato"><p class="rotulo">Productos con moho</p><p class="valor" id="n-moho">0</p><p class="nota" id="nota-moho"></p></div>
-      <div class="caja dato"><p class="rotulo">Aciertos del modelo</p><p class="valor" id="aciertos">—</p><p class="nota" id="nota-aciertos"></p></div>
-    </div>
-
-    <div class="rejilla r2">
-      <section class="caja">
-        <h2>Última inspección</h2>
-        <div id="ultima" hidden>
-          <img id="u-foto" alt="Foto de la última inspección">
-          <div>
-            <span class="chapa"><span id="u-punto" class="punto"></span><span id="u-riesgo"></span></span>
-            <p id="u-veredicto" role="status"></p>
-            <p id="u-detalle" class="suave"></p>
-            <p class="suave">¿Qué era en realidad?</p>
-            <div class="fila" id="u-revision"><button type="button" data-etiqueta="ok">Sano</button><button type="button" data-etiqueta="moho">Con moho</button></div>
-          </div>
+  <div id="app" class="app" hidden>
+    {{marco.html}}
+    <main class="contenido">
+      <div class="titulo">
+        <h1>Dashboard de inspecciones</h1>
+        <div class="estado"><span id="luz" class="pastilla nada"><span class="punto"></span><span id="conexion">Conectando…</span></span><span id="camaras" class="estado"></span></div>
+        <div class="filtros">
+          <div><label for="periodo">Periodo</label><select id="periodo"><option value="0">Hoy</option><option value="6">Últimos 7 días</option><option value="29">Últimos 30 días</option></select></div>
+          <div><label for="lote">Lote</label><input id="lote" type="text" maxlength="40" placeholder="Todos" autocomplete="off"></div>
+          <button id="exportar" type="button" class="principal"><svg class="i"><use href="#i-bajar"/></svg><span>Exportar reporte</span></button>
         </div>
-        <p id="vacia" class="suave">Todavía no hay inspecciones en este periodo.</p>
-      </section>
-      <div class="rejilla" style="margin:0">
-        <section class="caja"><h2>Distribución de resultados</h2><div class="barra" id="barra" aria-hidden="true"></div><ul class="leyenda" id="leyenda"></ul></section>
-        <section class="caja"><h2 id="titulo-serie">Inspecciones por hora</h2><div id="serie"></div></section>
       </div>
-    </div>
+      <p id="error" class="error" role="alert" hidden></p>
+      <section class="aviso"><svg class="i"><use href="#i-info"/></svg><p id="ficha"></p></section>
 
-    <div class="rejilla r4">
-      <div class="caja dato"><p class="rotulo">Tiempo promedio de análisis</p><p class="valor" id="tiempo">—</p><p class="nota">En el servidor, sin contar el envío</p></div>
-      <div class="caja dato"><p class="rotulo">Nivel de riesgo promedio</p><p class="valor"><span class="chapa"><span id="r-punto" class="punto"></span><span id="riesgo">—</span></span></p><p class="nota" id="nota-riesgo"></p></div>
-      <div class="caja dato"><p class="rotulo">Alertas abiertas</p><p class="valor" id="activas">0</p><p class="nota" id="nota-alertas"></p></div>
-    </div>
+      <div class="rejilla kpis">
+        <div class="kpi azul"><p class="cabeza">Muestras inspeccionadas<span><svg class="i"><use href="#i-camara"/></svg></span></p><p class="valor" id="n-total">0</p><p class="nota" id="nota-total"></p></div>
+        <div class="kpi"><p class="cabeza">Productos conformes<span><svg class="i"><use href="#i-ok"/></svg></span></p><p class="valor" id="n-ok">0</p><p class="nota" id="nota-ok"></p></div>
+        <div class="kpi" id="kpi-moho"><p class="cabeza">Productos con moho<span><svg class="i"><use href="#i-alerta"/></svg></span></p><p class="valor" id="n-moho">0</p><p class="nota" id="nota-moho"></p></div>
+        <div class="kpi"><p class="cabeza">Aciertos del modelo<span><svg class="i"><use href="#i-meta"/></svg></span></p><p class="valor" id="aciertos">—</p><p class="nota" id="nota-aciertos"></p></div>
+      </div>
 
-    <section class="caja" style="margin-bottom:12px">
-      <h2>Alertas abiertas</h2>
-      <ul id="alertas"></ul>
-      <p id="sin-alertas" class="suave" style="margin:0">No hay alertas abiertas en este periodo.</p>
-    </section>
+      <div class="rejilla mitad">
+        <section class="caja">
+          <header><h2>Última inspección</h2><span id="u-riesgo"></span></header>
+          <div id="ultima" hidden>
+            <img id="u-foto" alt="Foto de la última inspección">
+            <div>
+              <div id="u-veredicto" class="veredicto" role="status"></div>
+              <div class="prob" id="u-prob"><p><span>Probabilidad de moho</span><strong id="u-pct"></strong></p><div class="medidor"><span id="u-barra"></span></div></div>
+              <dl class="datos"><div><dt>Lote</dt><dd id="u-lote"></dd></div><div><dt>Cámara</dt><dd id="u-camara"></dd></div><div style="grid-column:1/-1"><dt>Fecha y hora</dt><dd id="u-hora"></dd></div></dl>
+              <div><p class="rotulo">¿Qué era en realidad?</p>
+                <div class="opciones" id="u-revision"><button type="button" class="ok" data-etiqueta="ok">Sano</button><button type="button" class="moho" data-etiqueta="moho">Con moho</button></div></div>
+            </div>
+          </div>
+          <div id="vacia" class="vacio"><svg class="i"><use href="#i-imagen"/></svg>Todavía no hay inspecciones en este periodo.</div>
+        </section>
+        <section class="caja" id="seccion-alertas">
+          <header><h2>Alertas abiertas</h2><span id="cuenta-alertas"></span></header>
+          <ul id="alertas"></ul>
+          <div id="sin-alertas" class="vacio"><svg class="i"><use href="#i-escudo"/></svg>No hay alertas abiertas en este periodo.</div>
+        </section>
+      </div>
 
-    <section class="caja">
-      <h2>Historial y trazabilidad</h2>
-      <div class="tabla"><table>
-        <thead><tr><th>Foto</th><th>Hora</th><th>Lote</th><th>Cámara</th><th>Modelo</th><th>Riesgo</th><th>Persona</th><th>Alerta</th></tr></thead>
-        <tbody id="historial"></tbody>
-      </table></div>
-      <p class="suave" id="nota-historial"></p>
-    </section>
+      <div class="rejilla mitad">
+        <section class="caja"><header><h2>Distribución de resultados</h2></header>
+          <div class="dona"><div><svg viewBox="0 0 120 120" id="barra" aria-hidden="true"></svg><p><strong id="d-total">0</strong>panetones</p></div><ul class="leyenda" id="leyenda"></ul></div></section>
+        <section class="caja"><header><h2 id="titulo-serie">Inspecciones por hora</h2></header><div id="serie"></div></section>
+      </div>
+
+      <div class="rejilla extras">
+        <div class="caja extra"><svg class="i"><use href="#i-reloj"/></svg><div><p class="nota">Tiempo promedio de análisis</p><p class="valor" id="tiempo">—</p><p class="nota">En el servidor, sin contar el envío</p></div></div>
+        <div class="caja extra"><svg class="i"><use href="#i-escudo"/></svg><div><p class="nota">Nivel de riesgo promedio</p><p class="valor" id="riesgo">—</p><p class="nota" id="nota-riesgo"></p></div></div>
+        <div class="caja extra"><svg class="i"><use href="#i-campana"/></svg><div><p class="nota">Alertas en el periodo</p><p class="valor" id="n-alertas">0</p><p class="nota" id="nota-alertas"></p></div></div>
+      </div>
+
+      <section class="caja" id="seccion-historial">
+        <header><h2>Historial y trazabilidad</h2></header>
+        <table>
+          <thead><tr><th>Foto</th><th>Lote y cámara</th><th>Fecha y hora</th><th>Modelo</th><th>Riesgo</th><th>Alerta</th><th>Persona</th></tr></thead>
+          <tbody id="historial"></tbody>
+        </table>
+        <div id="sin-historial" class="vacio"><svg class="i"><use href="#i-historial"/></svg>Aquí quedará cada inspección, con su foto y lo que se decidió.</div>
+        <p class="suave pie-tabla" id="nota-historial"></p>
+      </section>
+      <p class="credito">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a>.</p>
+    </main>
+    <p id="error-accion" class="flotante" role="alert" hidden></p>
   </div>
-</main>
 <script>
 {{comun.js}}
 const CADA = 4000, CADA_QUIETO = 15000, QUIETO = 120000;  // tras 2 minutos sin novedades consulta menos: baja el gasto
@@ -106,10 +122,9 @@ const CADA_EN_VIVO = 60000;  // con WebSocket solo se comprueba de vez en cuando
 const RIESGO = { bajo: "Riesgo bajo", medio: "Riesgo medio", alto: "Riesgo alto" };
 const GRUPOS = [["ok", "Conformes"], ["moho", "Con moho"], ["deforme", "Deformes"], ["revisar", "Por revisar"], ["sin_modelo", "Sin veredicto"]];
 const ALERTA = { nueva: "Nueva", reconocida: "Reconocida", resuelta: "Resuelta", falsa_alarma: "Falsa alarma" };
-const COLOR = { ok: "--ok", moho: "--moho", deforme: "--serie", revisar: "--revisar", sin_modelo: "--nada" };
 let huella = "", primera = null, reloj = 0, turno = 0, novedad = Date.now(), consultado = 0, relojAccion = 0;
 
-const crear = (etiqueta, texto, clase) => Object.assign(document.createElement(etiqueta), { textContent: texto ?? "", className: clase ?? "" });
+function conexion(clase, texto) { $("luz").className = "pastilla " + clase; $("conexion").textContent = texto; }
 function consulta() {
   const dias = +$("periodo").value, desde = new Date(); desde.setHours(0, 0, 0, 0); desde.setDate(desde.getDate() - dias);
   const q = new URLSearchParams({ desde: desde.toISOString(), minutos_utc: -new Date().getTimezoneOffset() });
@@ -124,41 +139,47 @@ async function refrescar() {
   try {
     const t = await api("tablero?" + q);
     if (mio !== turno) return;
-    mostrarError("error"); $("luz").className = "punto ok"; $("conexion").textContent = (canal.vivo ? "En vivo" : "Consultando cada pocos segundos") + " · actualizado " + new Date().toLocaleTimeString("es-PE");
+    mostrarError("error"); conexion(canal.vivo ? "ok" : "revisar", (canal.vivo ? "En vivo" : "Se actualiza cada pocos segundos") + " · " + new Date().toLocaleTimeString("es-PE"));
     pintar(t);
   } catch (e) {
     if (mio !== turno) return;
-    $("luz").className = "punto moho"; $("conexion").textContent = "Sin conexión"; mostrarError("error", e);
+    conexion("moho", "Sin conexión"); mostrarError("error", e);
   }
 }
 // Si nada cambió no se redibuja: las fotos no parpadean ni se vuelven a descargar
 function pintar(t) {
-  $("camaras").textContent = t.camaras.length
-    ? t.camaras.map(c => `${c.nombre}: ${c.activa ? "activa" : "sin señal desde " + hora(c.visto, true)}${c.pendientes ? `, ${c.pendientes} por enviar` : ""}`).join(" · ") : "Ninguna cámara encendida todavía";
+  $("camaras").replaceChildren(...t.camaras.length ? t.camaras.map(c => pastilla(c.activa ? c.pendientes ? "revisar" : "ok" : "nada",
+    `${c.nombre}: ${c.activa ? "activa" : "sin señal desde " + hora(c.visto, true)}${c.pendientes ? `, ${c.pendientes} por enviar` : ""}`, "camara")) : [pastilla("nada", "Ninguna cámara encendida todavía", "camara")]);
   const nueva = JSON.stringify([t.total, t.serie, t.ultimas.map(i => [i.id, i.version, i.revision]), t.abiertas.map(i => [i.id, i.version]), t.por_estado]);
   if (nueva === huella) return;
   huella = nueva; novedad = Date.now();
   const n = k => t.por_estado[k] || 0, de = k => t.total ? pct(n(k) / t.total) + " del total" : "Sin inspecciones";
   $("n-total").textContent = t.total + (t.total >= t.tope ? "+" : ""); $("nota-total").textContent = t.total >= t.tope ? `Se muestran las últimas ${t.tope}` : "En el periodo";
   $("n-ok").textContent = n("ok"); $("nota-ok").textContent = de("ok");
-  $("n-moho").textContent = n("moho"); $("nota-moho").textContent = de("moho");
+  $("n-moho").textContent = n("moho"); $("nota-moho").textContent = de("moho"); $("kpi-moho").className = n("moho") ? "kpi rojo" : "kpi";
   $("aciertos").textContent = t.confirmados ? pct(t.aciertos / t.confirmados) : "—";
   $("nota-aciertos").textContent = t.confirmados ? `${t.aciertos} de ${t.confirmados} que confirmó una persona` : "Sin medir: confirma inspecciones para calcularlo";
   $("tiempo").textContent = t.ms_promedio == null ? "—" : (t.ms_promedio / 1000).toFixed(t.ms_promedio < 1000 ? 2 : 1) + " s";
-  $("riesgo").textContent = t.riesgo_promedio ? t.riesgo_promedio.toUpperCase() : "—"; $("r-punto").className = "punto " + (t.riesgo_promedio || "");
+  $("riesgo").replaceChildren(t.riesgo_promedio ? chapaRiesgo({ riesgo: t.riesgo_promedio }) : "—");
   $("nota-riesgo").textContent = t.con_veredicto ? `Promedio de ${t.con_veredicto} con veredicto` : "Aún sin veredictos";
-  $("activas").textContent = t.alertas_activas; $("nota-alertas").textContent = `Sin ver: ${t.alertas_por_estado.nueva || 0} · En el periodo: ${t.alertas}`;
+  $("n-alertas").textContent = t.alertas; $("nota-alertas").textContent = `Abiertas: ${t.alertas_activas} · Sin ver: ${t.alertas_por_estado.nueva || 0}`;
+  document.querySelectorAll("[data-alertas]").forEach(e => { e.textContent = t.alertas_activas; e.hidden = !t.alertas_activas; });
   distribuir(t); columnas(t.serie); historial(t.ultimas); alertas(t);
   $("nota-historial").textContent = t.total > t.ultimas.length ? `Se ven las últimas ${t.ultimas.length}. El reporte trae todas las del periodo.` : "";
   ultima(t.ultimas[0]);
 }
 function distribuir(t) {
-  const hay = GRUPOS.filter(([k]) => t.por_estado[k]);
-  $("barra").replaceChildren(...hay.map(([k]) => { const s = crear("span"); s.style.flex = t.por_estado[k]; s.style.background = `var(${COLOR[k]})`; return s; }));
-  $("leyenda").replaceChildren(...hay.map(([k, nombre]) => {
-    const li = crear("li"), p = crear("span", "", "punto"); p.style.background = `var(${COLOR[k]})`;
-    li.append(p, crear("span", nombre), crear("b", `${pct(t.por_estado[k] / t.total)} (${t.por_estado[k]})`)); return li;
-  }));
+  const hay = GRUPOS.filter(([k]) => t.por_estado[k]), corte = hay.length > 1 ? 1.2 : 0;
+  let desde = 0, arcos = "";
+  for (const [k] of hay) {  // el hueco entre tramos los separa aunque los colores se confundan
+    const parte = t.por_estado[k] / t.total * 100;
+    arcos += `<circle class="${k}" cx="60" cy="60" r="50" pathLength="100" stroke="var(--color)" stroke-dasharray="${Math.max(.5, parte - corte)} 100" stroke-dashoffset="${-desde}" transform="rotate(-90 60 60)"/>`;
+    desde += parte;
+  }
+  $("barra").innerHTML = arcos || '<circle cx="60" cy="60" r="50" stroke="var(--hundido)"/>'; $("d-total").textContent = t.total;
+  $("leyenda").replaceChildren(...hay.length ? hay.map(([k, nombre]) => {
+    const li = crear("li", "", k); li.append(crear("span", "", "punto"), icono(ICONO[k]), crear("span", nombre), crear("b", `${t.por_estado[k]} · ${pct(t.por_estado[k] / t.total)}`)); return li;
+  }) : [crear("li", "Sin inspecciones en este periodo", "suave")]);
 }
 // Rellena las horas o los días sin inspecciones con cero, para que el hueco se vea
 function completar(serie) {
@@ -173,47 +194,50 @@ function completar(serie) {
   return puntos;
 }
 function columnas(serie) {
-  const puntos = completar(serie), max = Math.max(...puntos.map(p => p[1])), W = 480, H = 170, IZQ = 34, BASE = 140, ALTO = 118;
+  const puntos = completar(serie), max = Math.max(...puntos.map(p => p[1])), cada = Math.ceil(puntos.length / (innerWidth < 520 ? 5 : 8));
   $("titulo-serie").textContent = $("periodo").value === "0" ? "Inspecciones por hora" : "Inspecciones por día";
   const paso = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(p => max / p <= 3) || 1000, tope = Math.max(paso, Math.ceil(max / paso) * paso);
-  const y = v => BASE - v / tope * ALTO, banda = (W - IZQ) / puntos.length, ancho = Math.min(24, banda - 2), cada = Math.ceil(puntos.length / 8);
-  let s = "";
-  for (let v = 0; v <= tope; v += paso) s += `<line x1="${IZQ}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--borde)"/><text x="${IZQ - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  puntos.forEach(([nombre, v], i) => {
-    const x = IZQ + banda * i + (banda - ancho) / 2, h = BASE - y(v), r = Math.min(4, h);
-    s += `<g class="columna" tabindex="0"><title>${nombre}: ${v}</title><rect x="${IZQ + banda * i}" y="${BASE - ALTO}" width="${banda}" height="${ALTO}" fill="transparent"/>`
-      + (v ? `<path d="M${x} ${BASE}v${r - h}q0 ${-r} ${r} ${-r}h${ancho - 2 * r}q${r} 0 ${r} ${r}v${h - r}z" fill="var(--serie)"/>` : "") + "</g>";
-    if (i % cada === 0) s += `<text x="${IZQ + banda * (i + .5)}" y="${BASE + 20}" text-anchor="middle">${nombre}</text>`;
-  });
-  $("serie").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${puntos.map(p => p.join(": ")).join(", ")}">${s}</svg>`;
+  const lineas = [], barras = crear("div", "", "barras");
+  for (let v = 0; v <= tope; v += paso) { const l = crear("div", "", "linea"); l.style.top = `calc((100% - 24px) * ${1 - v / tope})`; l.append(crear("span", v)); lineas.push(l); }
+  barras.append(...puntos.map(([nombre, v], i) => {
+    const c = crear("div", "", "col" + (i === puntos.length - 1 ? " ahora" : "")), b = crear("i"), alto = v / tope * 100 + "%";
+    c.tabIndex = 0; c.setAttribute("role", "img"); c.setAttribute("aria-label", `${nombre}: ${v}`); c.style.setProperty("--alto", alto); b.style.height = alto; c.append(b, crear("em", `${v} · ${nombre}`));
+    if ((puntos.length - 1 - i) % cada === 0) c.append(crear("small", nombre));
+    return c;
+  }));
+  $("serie").replaceChildren(...lineas, barras);
 }
-const chapaRiesgo = i => { const c = crear("span", "", "chapa"); c.append(crear("span", "", "punto " + (i.riesgo || "")), crear("span", i.riesgo ? i.riesgo[0].toUpperCase() + i.riesgo.slice(1) : "Sin dato")); return c; };
+const chapaRiesgo = i => i.riesgo ? pastilla(i.riesgo, i.riesgo[0].toUpperCase() + i.riesgo.slice(1)) : pastilla("nada", "Sin dato");
+const estadoAlerta = i => pastilla(i.estado_alerta, ALERTA[i.estado_alerta], { nueva: "campana", reconocida: "ojo", resuelta: "ok", falsa_alarma: "nada" }[i.estado_alerta]);
+function boton(i, etiqueta, texto, clase) { const b = crear("button", texto, clase); b.type = "button"; Object.assign(b.dataset, { id: i.id, etiqueta, version: i.version }); return b; }
 function historial(items) {
+  $("sin-historial").hidden = items.length > 0; $("historial").closest("table").hidden = !items.length;
   $("historial").replaceChildren(...items.map(i => {
-    const tr = crear("tr"), img = crear("img"), foto = crear("td"), nivel = crear("td"), persona = crear("td");
-    img.src = i.foto; img.alt = ""; img.loading = "lazy"; foto.append(img); nivel.append(chapaRiesgo(i));
-    if (i.revision) persona.textContent = "Era " + REAL[i.revision];
-    else for (const [e, texto] of [["ok", "Sano"], ["moho", "Con moho"]]) {
-      const b = crear("button", texto); b.type = "button"; b.dataset.etiqueta = e; b.dataset.id = i.id; b.dataset.version = i.version; persona.append(b, " ");
-    }
-    const prob = "moho" in i.probabilidades ? ` (moho ${pct(i.probabilidades.moho)})` : "";
-    tr.append(foto, crear("td", hora(i.fecha)), crear("td", i.lote), crear("td", i.camara || ""), crear("td", TEXTO[i.resultado] + prob), nivel, persona, crear("td", i.estado_alerta ? ALERTA[i.estado_alerta] + desdeCuando(i) : ""));
+    const tr = crear("tr"), img = crear("img"), celda = (rotulo, clase, ...dentro) => { const td = crear("td", "", clase); if (rotulo) td.dataset.rotulo = rotulo; td.append(...dentro.filter(Boolean)); tr.append(td); };
+    img.src = i.foto; img.alt = ""; img.loading = "lazy";
+    celda("", "", img);
+    celda("", "ancho", crear("strong", i.lote), crear("span", i.camara || "", "menor"));
+    celda("", "ancho", hora(i.fecha));
+    celda("", "ancho modelo", pastilla(i.resultado, TEXTO[i.resultado], ICONO[i.resultado]), "moho" in i.probabilidades && crear("span", "Moho " + pct(i.probabilidades.moho), "menor"));
+    celda("Riesgo", "nivel", chapaRiesgo(i));
+    if (i.estado_alerta) celda("Alerta", "", estadoAlerta(i), crear("span", desdeCuando(i), "menor")); else celda("", "");
+    if (i.revision) celda("Persona", "todo", "Era " + REAL[i.revision]);
+    else { const dos = crear("div", "", "pareja"); dos.append(boton(i, "ok", "Sano"), boton(i, "moho", "Con moho")); celda("¿Qué era en realidad?", "todo", dos); }
     return tr;
   }));
 }
 // La hora del último cambio, para la trazabilidad
-const desdeCuando = i => { const a = i.acciones[i.acciones.length - 1]; return a?.fecha ? " · " + hora(a.fecha, true) : ""; };
+const desdeCuando = i => { const a = i.acciones[i.acciones.length - 1]; return a?.fecha ? "Desde " + hora(a.fecha, true) : ""; };
 function alertas(t) {
-  $("sin-alertas").hidden = t.abiertas.length > 0;
+  $("sin-alertas").hidden = t.abiertas.length > 0; $("cuenta-alertas").replaceChildren(...t.alertas_activas ? [pastilla("nueva", t.alertas_activas === 1 ? "1 abierta" : t.alertas_activas + " abiertas", "campana")] : []);
   $("alertas").replaceChildren(...t.abiertas.map(i => {
-    const li = crear("li"), img = crear("img"), que = crear("div", "", "que"), fila = crear("div", "", "fila");
-    img.src = i.foto; img.alt = "";
-    que.append(chapaRiesgo(i), crear("strong", i.revision === "moho" ? "Moho confirmado" : TEXTO[i.resultado]),
-      crear("span", [ALERTA[i.estado_alerta] + desdeCuando(i), i.lote, "foto " + hora(i.fecha)].join(" · "), "suave"));
-    for (const [accion, texto] of [["reconocida", "Reconocer"], ["resuelta", "Resuelta"], ["falsa_alarma", "Falsa alarma"]]) {
-      if (accion === i.estado_alerta) continue;
-      const b = crear("button", texto); b.type = "button"; Object.assign(b.dataset, { id: i.id, etiqueta: accion, version: i.version }); fila.append(b);
-    }
+    const li = crear("li"), img = crear("img"), que = crear("div", "", "que"), fila = crear("div", "", "fila"), chapas = crear("div", "", "estado");
+    img.src = i.foto; img.alt = ""; chapas.append(estadoAlerta(i), i.riesgo ? pastilla(i.riesgo, "Riesgo " + i.riesgo) : "");
+    que.append(crear("strong", i.revision === "moho" ? "Moho confirmado" : TEXTO[i.resultado]), chapas,
+      crear("span", [i.lote, "foto " + hora(i.fecha), desdeCuando(i).toLowerCase()].filter(Boolean).join(" · "), "suave"));
+    // El siguiente paso va primero y en azul: ver la alerta, y después cerrarla
+    const pasos = [["reconocida", "Reconocer"], ["resuelta", "Resolver"], ["falsa_alarma", "Falsa alarma"]].filter(([a]) => a !== i.estado_alerta);
+    fila.append(...pasos.map(([accion, texto], n) => boton(i, accion, texto, n ? "" : "principal")));
     li.append(img, que, fila); return li;
   }));
 }
@@ -222,20 +246,23 @@ function ultima(i) {
   if (!i) { primera = null; return; }
   if (primera !== i.id) $("u-foto").src = i.foto;
   primera = i.id;
-  const e = i.revision || i.resultado;
-  $("u-punto").className = "punto " + (i.riesgo || ""); $("u-riesgo").textContent = RIESGO[i.riesgo] || "Riesgo sin dato";
-  $("u-veredicto").textContent = i.revision ? (e === "ok" ? "Confirmado sano" : "Confirmado con moho") : TEXTO[e];
-  $("u-detalle").textContent = [e === "moho" ? "Separa este panetón" : e === "sin_modelo" ? "Falta que una persona lo mire" : e === "revisar" ? "El modelo no está seguro" : "",
-    "moho" in i.probabilidades && "Probabilidad de moho: " + pct(i.probabilidades.moho), i.lote, i.camara, hora(i.fecha)].filter(Boolean).join(" · ");
-  for (const b of $("u-revision").children) { b.dataset.id = i.id; b.dataset.version = i.version; b.classList.toggle("principal", b.dataset.etiqueta === i.revision); b.setAttribute("aria-pressed", b.dataset.etiqueta === i.revision); }
+  const e = i.revision || i.resultado, dos = crear("div");
+  $("u-riesgo").replaceChildren(pastilla(i.riesgo || "nada", RIESGO[i.riesgo] || "Riesgo sin dato"));
+  dos.append(crear("strong", i.revision ? (e === "ok" ? "Confirmado sano" : "Confirmado con moho") : TEXTO[e]),
+    crear("span", e === "moho" ? "Separa este panetón" : e === "sin_modelo" ? "Falta que una persona lo mire" : e === "revisar" ? "El modelo no está seguro" : ""));
+  $("u-veredicto").className = "veredicto " + e; $("u-veredicto").replaceChildren(icono(ICONO[e]), dos);
+  const p = i.probabilidades.moho; $("u-prob").hidden = p == null;
+  if (p != null) { $("u-pct").textContent = pct(p); $("u-barra").style.width = p * 100 + "%"; $("u-barra").className = i.resultado; }
+  $("u-lote").textContent = i.lote; $("u-camara").textContent = i.camara || "—"; $("u-hora").textContent = hora(i.fecha);
+  for (const b of $("u-revision").children) { b.dataset.id = i.id; b.dataset.version = i.version; b.setAttribute("aria-pressed", b.dataset.etiqueta === i.revision); }
 }
 $("app").addEventListener("click", async e => {
   const { id, etiqueta, version } = e.target.dataset; if (!id) return;
-  e.target.disabled = true;
+  const boton = e.target; boton.disabled = true;
   let problema = null;
   try { await api(`inspecciones/${id}/accion?que=${etiqueta}&version=${version}`, { method: "PUT" }); } catch (err) { problema = err; }
   await refrescar();  // también si otro dispositivo se adelantó: así se ve cómo quedó
-  e.target.disabled = false;
+  boton.disabled = false;
   clearTimeout(relojAccion); mostrarError("error-accion", problema);
   if (problema) relojAccion = setTimeout(() => mostrarError("error-accion"), 8000);
 });
@@ -274,7 +301,7 @@ const canal = {
   },
   caer(ws) {
     if (ws !== this.ws) return;
-    clearInterval(this.latido); clearTimeout(this.pong); this.pong = 0; this.ws = null; this.vivo = false;
+    clearInterval(this.latido); clearTimeout(this.pong); this.pong = 0; this.ws = null; this.vivo = false; if (!$("app").hidden) conexion("revisar", "Reconectando… mientras tanto se consulta cada pocos segundos");
     this.reintentar();
   },
   reintentar() {
@@ -290,6 +317,7 @@ $("periodo").onchange = $("lote").onchange = () => { huella = ""; refrescar(); }
 document.addEventListener("visibilitychange", () => { if (reloj && document.visibilityState === "visible") { refrescar(); canal.yaMismo(); } });
 pedirClave(async m => {
   $("ficha").textContent = fichaModelo(m); await refrescar();
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   canal.apagado = false; canal.abrir();
   // En segundo plano no consulta: no gasta llamadas mientras nadie mira
   reloj ||= setInterval(() => {

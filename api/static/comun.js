@@ -2,6 +2,16 @@ const $ = id => document.getElementById(id);
 const TEXTO = { ok: "Sin moho visible", moho: "Moho detectado", deforme: "Deforme", revisar: "Revisar a mano", sin_modelo: "Sin veredicto" };
 const REAL = { ok: "sano", moho: "con moho", deforme: "deforme" };
 const pct = p => Math.round(p * 100) + " %";
+const ICONO = { ok: "ok", moho: "alerta", deforme: "alerta", revisar: "ojo", sin_modelo: "nada" };
+const crear = (etiqueta, texto, clase) => Object.assign(document.createElement(etiqueta), { textContent: texto ?? "", className: clase ?? "" });
+function icono(nombre) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), use = document.createElementNS(NS, "use");
+  svg.setAttribute("class", "i"); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", "#i-" + nombre); svg.append(use); return svg;
+}
+// Etiqueta de estado: color, ícono (o punto) y palabra, para que nunca dependa solo del color
+function pastilla(clase, texto, nombre) {
+  const p = crear("span", "", "pastilla " + clase); p.append(nombre ? icono(nombre) : crear("span", "", "punto"), crear("span", texto)); return p;
+}
 let clave = sessionStorage.getItem("clave") || "";
 
 async function api(ruta, opciones = {}) {
@@ -40,3 +50,14 @@ function pedirClave(iniciar) {
   };
   if (clave) entrar().catch(e => { salir(); mostrarError("error-entrada", e); }); else $("entrada").hidden = false;
 }
+// --- Menú y tema, iguales en todas las pantallas ---
+const oscuro = () => (document.documentElement.dataset.tema || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro")) === "oscuro";
+const nombrarTema = () => document.querySelectorAll("[data-tema-texto]").forEach(e => e.textContent = oscuro() ? "Tema claro" : "Tema oscuro");
+document.querySelectorAll("[data-hacer]").forEach(b => b.onclick = () => {
+  if (b.dataset.hacer === "salir") return salir();
+  const t = document.documentElement.dataset.tema = oscuro() ? "claro" : "oscuro"; nombrarTema();
+  try { localStorage.setItem("tema", t); } catch { /* sin almacenamiento: dura mientras la página siga abierta */ }
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", nombrarTema); nombrarTema();
+const AQUI = location.pathname.split("/").pop() || ".";
+document.querySelectorAll(".lateral nav a, .inferior a").forEach(a => { if (a.getAttribute("href") === AQUI) a.setAttribute("aria-current", "page"); });
