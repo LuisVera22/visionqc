@@ -23,6 +23,7 @@ def cmd_externos(args: argparse.Namespace) -> int:
     cfg = _load_train_config(args.config)
     data_root = Path(cfg["data_root"])
     priority = cfg["defect_labels"] + [lbl for lbl in cfg["labels"] if lbl not in cfg["defect_labels"]]
+    fallas = 0
     for ds in rf.load_config(Path(args.datasets)):
         if args.solo and ds.name not in args.solo:
             continue
@@ -37,7 +38,11 @@ def cmd_externos(args: argparse.Namespace) -> int:
             print(f"   recortes descartados por pequeños: {result.skipped_small}")
         if result.unmapped:
             print(f"   AVISO clases sin mapear (agrégalas a class_map si sirven): {dict(result.unmapped)}")
-    return 0
+        vacias = sorted(set(ds.class_map.values()) - set(result.counts))
+        if vacias:  # sin esto se entrenaría con una sola clase de esta fuente, o con ninguna
+            print(f"   ERROR sin imágenes de: {', '.join(vacias)}. Corrige class_map antes de entrenar.")
+            fallas += 1
+    return 1 if fallas else 0
 
 
 def cmd_catalogo(args: argparse.Namespace) -> int:

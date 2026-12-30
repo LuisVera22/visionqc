@@ -1,9 +1,12 @@
 import json
+from pathlib import Path
 
+import pytest
 from conftest import make_image
 from PIL import Image
 
-from visionqc.roboflow import ExternalDataset, adapt_yolo
+from visionqc.cli import main
+from visionqc.roboflow import ExternalDataset, adapt_yolo, load_config
 
 PRIORITY = ["moho", "deforme", "ok"]
 
@@ -70,3 +73,31 @@ def test_healthy_box_around_mold_is_not_ok(tmp_path):
 
     assert sorted(p.name for p in (out / "moho").iterdir()) == ["c_0.jpg", "c_1.jpg"]
     assert [p.name for p in (out / "ok").iterdir()] == ["c_2.jpg"]
+
+
+def test_shipped_class_map_matches_dataset_pages():
+    """Nombres publicados en la página de cada dataset (22-12-2026)."""
+    publicados = {
+        "roboflow-mold_bread": {"bread": "ok", "mold_bread": "moho"},
+        "roboflow-mold-bread-b03lw": {"Normal_bread": "ok", "Mold_bread": "moho"},
+    }
+    config = load_config(Path(__file__).parent.parent / "configs/external_datasets.yaml")
+    assert {d.name: d.class_map for d in config} == publicados
+
+
+@pytest.mark.parametrize(("clases", "codigo"), [("['BREAD', 'Mold_Bread']", 0), ("['bread', 'fungus']", 1)])
+def test_externos_fails_when_a_class_gets_no_images(tmp_path, monkeypatch, clases, codigo):
+    monkeypatch.chdir(tmp_path)
+    raw = tmp_path / "data/external/_descargas/roboflow-x"
+    raw.mkdir(parents=True)
+    (raw / "data.yaml").write_text(f"names: {clases}\n")
+    make_image(raw / "train/images/a.jpg", size=(400, 200))
+    (raw / "train/labels").mkdir()
+    (raw / "train/labels/a.txt").write_text("0 0.25 0.5 0.4 0.8\n1 0.75 0.5 0.4 0.8\n")
+    (tmp_path / "t.yaml").write_text("data_root: data\nlabels: [ok, moho]\ndefect_labels: [moho]\n")
+    (tmp_path / "d.yaml").write_text(
+        "datasets: [{name: roboflow-x, workspace: w, project: p, version: 1, license: x,"
+        " class_map: {bread: ok, mold_bread: moho}}]\n"
+    )
+    args = ["--config", "t.yaml", "externos", "--datasets", "d.yaml", "--solo-adaptar"]
+    assert main(args) == codigo

@@ -122,6 +122,7 @@ def adapt_yolo(
 ) -> AdaptResult:
     """Convierte un export YOLO en carpetas por clase dentro de out_dir."""
     names = _class_names(raw_dir)
+    class_map = {k.lower(): v for k, v in ds.class_map.items()}  # Mold_bread y mold_bread son la misma clase
     result = AdaptResult()
     rank = {label: i for i, label in enumerate(priority)}
 
@@ -134,7 +135,7 @@ def adapt_yolo(
                 continue
             cls, box = parsed
             name = names[cls] if cls < len(names) else str(cls)
-            target = ds.class_map.get(name)
+            target = class_map.get(name.lower())
             if target is None:
                 result.unmapped[name] += 1
                 continue
