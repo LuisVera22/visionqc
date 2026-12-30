@@ -10,6 +10,7 @@ Reglas:
 
 from __future__ import annotations
 
+import fnmatch
 import random
 import re
 from collections import Counter, defaultdict
@@ -152,3 +153,18 @@ def limitar_por_clase(records: list, maximo: int | None, seed: int) -> list:
         por_clase.setdefault(r.label, []).append(r)
     azar = random.Random(seed)
     return [r for grupo in por_clase.values() for r in azar.sample(grupo, min(maximo, len(grupo)))]
+
+
+def de_etapa(records: list[Record], etapa: dict, seed: int) -> list[Record]:
+    """Las imágenes con las que aprende una etapa del entrenamiento."""
+    elegidas = [
+        r for r in records
+        if r.split == "train" and any(fnmatch.fnmatch(r.source, p) for p in etapa["sources"])
+    ]
+    return limitar_por_clase(elegidas, etapa.get("max_por_clase"), seed)
+
+
+def de_validacion(records: list[Record]) -> list[Record]:
+    """Las que eligen la mejor época. Sin fotos propias (piloto) se usa pan público apartado."""
+    propias = [r for r in records if r.split == "val"]
+    return propias or [r for r in records if r.split == "val_externo"]

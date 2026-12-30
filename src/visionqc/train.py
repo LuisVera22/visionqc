@@ -10,7 +10,6 @@ Salida en runs/<fecha-hora>/:
 
 from __future__ import annotations
 
-import fnmatch
 import json
 import sys
 import time
@@ -27,7 +26,7 @@ from torchvision import models, transforms
 
 from visionqc.catalog import Record, read_catalog
 from visionqc.preprocess import IMAGENET_MEAN, IMAGENET_STD, RESIZE_RATIO, preprocess
-from visionqc.split import limitar_por_clase
+from visionqc.split import de_etapa, de_validacion
 
 ARCHS = {
     "mobilenet_v3_small": models.mobilenet_v3_small,
@@ -185,20 +184,14 @@ def train(cfg: dict, epochs_override: int | None = None, pretrained: bool = True
 
     use_weights = pretrained and cfg["model"]["pretrained"]
     model = build_model(cfg["model"]["arch"], len(labels), use_weights).to(device)
-    val = [r for r in records if r.split == "val"]
-    if not val:  # piloto sin fotos propias: el mejor modelo se elige con pan público apartado
-        val = [r for r in records if r.split == "val_externo"]
+    val = de_validacion(records)
     test = [r for r in records if r.split == "test"]
     val_loader = _loader(val, data_root, labels, eval_transform(size), tc, shuffle=False)
     inicio = time.monotonic()
     best_path, best_score, history = run_dir / "model.pt", -1.0, []
 
     for stage in cfg["stages"]:
-        stage_train = [
-            r for r in records
-            if r.split == "train" and any(fnmatch.fnmatch(r.source, p) for p in stage["sources"])
-        ]
-        stage_train = limitar_por_clase(stage_train, stage.get("max_por_clase"), cfg["split"]["seed"])
+        stage_train = de_etapa(records, stage, cfg["split"]["seed"])
         if not stage_train:
             print(f"== Etapa '{stage['name']}': sin imágenes para {stage['sources']}, se salta")
             continue

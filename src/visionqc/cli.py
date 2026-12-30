@@ -1,8 +1,9 @@
-"""Línea de comandos: `visionqc externos | catalogo | entrenar | probar | publicar | estacion`."""
+"""Línea de comandos: `visionqc externos | catalogo | guardar | entrenar | probar | publicar | estacion`."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -72,6 +73,32 @@ def cmd_catalogo(args: argparse.Namespace) -> int:
     for e in errors:
         print(f"ERROR: {e}")
     return 1 if errors else 0
+
+
+def cmd_guardar(args: argparse.Namespace) -> int:
+    """Junta las imágenes de la corrida en zips por uso, con su lista y sus créditos."""
+    from visionqc.imagenes import guardar, volver_a_medir
+
+    cfg = _load_train_config(args.config)
+    data_root, destino = Path(cfg["data_root"]), Path(args.destino)
+    records = cat.read_catalog(Path(args.catalogo or cfg["catalog"]))
+    resumen = guardar(records, cfg, data_root, rf.load_config(Path(args.datasets)), destino)
+    if args.catalogo:  # corrida anterior: ¿lo descargado hoy es lo mismo que se usó entonces?
+        hoy = {(r.image_path, r.label, r.split) for r in cat.read_catalog(Path(cfg["catalog"]))}
+        antes = {(r.image_path, r.label, r.split) for r in records}
+        resumen["catalogo"] = {"antes": len(antes), "hoy": len(hoy), "coinciden": len(antes & hoy)}
+    if args.corrida:
+        resumen["modelo"] = volver_a_medir(records, data_root, Path(args.corrida))
+    (destino / "resumen.json").write_text(json.dumps(resumen, indent=2, ensure_ascii=False), "utf-8")
+    print(f"Imágenes guardadas en {destino}: {resumen['total']} · {resumen['bytes'] / 1e6:.0f} MB")
+    for uso, clases in resumen["imagenes"].items():
+        print(f"   {uso}: {clases}")
+    if resumen["faltan"]:
+        print(f"AVISO: faltan {len(resumen['faltan'])}; están marcadas como FALTA en imagenes.csv")
+    for clave in ("catalogo", "modelo"):
+        if clave in resumen:
+            print(f"   {clave}: {resumen[clave]}")
+    return 0 if resumen["total"] else 1
 
 
 def cmd_entrenar(args: argparse.Namespace) -> int:
@@ -162,6 +189,13 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("catalogo", help="Genera data/catalog.csv con el split por panetón")
     p.set_defaults(func=cmd_catalogo)
+
+    p = sub.add_parser("guardar", help="Guarda en zips las imágenes de la corrida, con su lista y créditos")
+    p.add_argument("--destino", default="imagenes")
+    p.add_argument("--datasets", default="configs/external_datasets.yaml")
+    p.add_argument("--catalogo", help="catalog.csv de una corrida anterior, para guardar las suyas")
+    p.add_argument("--corrida", help="carpeta con model.onnx: comprueba que las de prueba dan lo mismo")
+    p.set_defaults(func=cmd_guardar)
 
     p = sub.add_parser("entrenar", help="Entrena en dos etapas y exporta a ONNX")
     p.add_argument("--epocas", type=int, help="fuerza N épocas por etapa (útil para pruebas rápidas)")

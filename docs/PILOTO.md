@@ -73,6 +73,17 @@ Si AWS dice que la cuenta no permite ese tamaño de máquina:
 El modelo y sus medidas quedan en el bucket del taller, en `corridas/<fecha-hora>/` (`model.onnx`,
 `metrics.json`). Si casi no distingue moho, el proceso se detiene y no construye la imagen.
 
+Las fotos con las que se entrenó quedan al lado, en `imagenes/`, por si dejan de estar publicadas:
+
+- `entrenamiento.zip`: con las que aprendió el modelo.
+- `validacion.zip`: las que eligieron la mejor época. El modelo no aprende de ellas.
+- `prueba.zip`: las que dan la cifra de `metrics.json`. Tampoco aprende de ellas.
+- `imagenes.csv`: el uso, la clase, la fuente y la huella de cada una. `sin_usar` son las que dejó fuera el tope por clase.
+- `LEEME.txt`: crédito y licencia, que deben acompañar a las fotos si las compartes.
+
+Para repetir el entrenamiento sin Roboflow, descomprime los tres zip en `data/`, copia ahí el `catalog.csv` de la
+corrida y usa `visionqc --config configs/piloto.yaml entrenar`. No subas las fotos al repositorio.
+
 ## 2. Publicar
 
 En el mismo CloudShell:
