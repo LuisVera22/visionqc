@@ -4,31 +4,29 @@
 {{cabeza.html}}
 <title>Cámara fija · VisionQC Panetones</title>
 <style>
-  .contenido { max-width: 640px; } .titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 16px; }
-  .pasos { counter-reset: paso; display: grid; gap: 12px; margin-bottom: 20px; padding: 0; list-style: none; }
-  .pasos li { counter-increment: paso; display: flex; gap: 12px; } .pasos li::before { content: counter(paso); flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--marca-suave); color: var(--enlace); font-weight: 600; font-size: .875rem; display: grid; place-items: center; }
-  #encender { width: 100%; margin-top: 16px; }
+  .centro > .bloque { width: 100%; max-width: 640px; } .pasos { counter-reset: paso; } .pasos li { counter-increment: paso; } .pasos .cuadro::before { content: counter(paso); font-size: 12px; line-height: 16px; } #preparar { display: grid; gap: 16px; } #preparar > header { margin: 0; }
   /* Con la cámara encendida no hay menú: así nadie sale de la estación sin querer */
-  .encendida .superior, .encendida .inferior, .encendida .lateral, .encendida .titulo, .encendida .credito { display: none; }
-  .encendida .app { display: block; } .encendida .contenido { padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-  #estacion { display: grid; gap: 10px; --hundido: var(--borde); } .mandos { display: grid; gap: 12px; align-content: start; min-width: 0; }
-  #visor { position: relative; overflow: hidden; border-radius: var(--r-l); background: #000; width: 100%; max-width: calc(100vh - 400px); min-width: min(100%, 240px); margin: 0 auto; aspect-ratio: 1; }
+  .encendida .superior, .encendida .inferior, .encendida .lateral, .encendida .titulo, .encendida .credito { display: none !important; }
+  .encendida .app { display: block; } .encendida .pagina { max-width: 640px; margin: 0 auto; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  #estacion { display: grid; gap: 10px; } .mandos { display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; } .barra strong { min-width: 0; overflow-wrap: anywhere; }
+  #visor { position: relative; overflow: hidden; border-radius: 20px; background: #000; width: 100%; max-width: calc(100vh - 390px); min-width: min(100%, 240px); margin: 0 auto; aspect-ratio: 1; }
   #video { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* El recuadro es lo que se fotografía: 86 % del lado corto, igual que MARGEN */
-  #guia { --g: #fff; position: absolute; inset: 7%; border-radius: 4px; pointer-events: none; box-shadow: 0 0 0 2000px rgba(0,0,0,.45);
-    background: linear-gradient(var(--g),var(--g)) 0 0/36px 4px, linear-gradient(var(--g),var(--g)) 0 0/4px 36px, linear-gradient(var(--g),var(--g)) 100% 0/36px 4px, linear-gradient(var(--g),var(--g)) 100% 0/4px 36px,
-      linear-gradient(var(--g),var(--g)) 0 100%/36px 4px, linear-gradient(var(--g),var(--g)) 0 100%/4px 36px, linear-gradient(var(--g),var(--g)) 100% 100%/36px 4px, linear-gradient(var(--g),var(--g)) 100% 100%/4px 36px; background-repeat: no-repeat; }
-  .barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; } .barra strong { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-  #paso { font-weight: 600; text-align: center; min-height: 1.5em; }
-  /* El veredicto se lee de lejos: color pleno y letra grande */
-  #resultado { padding: 18px 20px; border-radius: var(--r-l); display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: center; color: #fff; background: #5c5c61; }
-  #resultado.ok { background: #1f7a36; } #resultado.moho { background: #c4170d; } #resultado.deforme { background: #8944ab; } #resultado.revisar { background: #ffb340; color: #000; }
-  #resultado .i { width: 48px; height: 48px; grid-row: span 2; } #veredicto { font-size: clamp(1.5rem, 6.5vw, 2rem); font-weight: 600; line-height: 1.15; } #detalle { font-size: .9375rem; line-height: 1.4; }
-  #resultado.anterior { opacity: .45; }
-  #cola { display: grid; gap: 12px; } #cola > div:first-child { display: flex; gap: 12px; } #cola .i { color: var(--texto-revisar); width: 24px; height: 24px; }
-  #ficha { margin-top: 16px; } #error { margin: 12px 0; }
+  #guia { --g: #fff; position: absolute; inset: 7%; border-radius: 4px; pointer-events: none; overflow: hidden; outline: 2000px solid rgba(0,0,0,.42);
+    background: linear-gradient(var(--g),var(--g)) 0 0/32px 3px, linear-gradient(var(--g),var(--g)) 0 0/3px 32px, linear-gradient(var(--g),var(--g)) 100% 0/32px 3px, linear-gradient(var(--g),var(--g)) 100% 0/3px 32px,
+      linear-gradient(var(--g),var(--g)) 0 100%/32px 3px, linear-gradient(var(--g),var(--g)) 0 100%/3px 32px, linear-gradient(var(--g),var(--g)) 100% 100%/32px 3px, linear-gradient(var(--g),var(--g)) 100% 100%/3px 32px; background-repeat: no-repeat; }
+  /* Solo barre mientras analiza: en reposo la pantalla no anima nada y el celular no se calienta */
+  .analizando #guia::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 28%; background: linear-gradient(transparent, rgba(230,241,253,.55)); border-bottom: 1px solid #e6f1fd; animation: barrer 1.1s ease-in-out infinite alternate; } @keyframes barrer { from { transform: translateY(-100%); } to { transform: translateY(357%); } }
+  #paso { text-align: center; min-height: 20px; font-size: 16px; }
+  /* El veredicto se lee de lejos: la tarjeta de indicador del kit, con el color del estado */
+  #resultado { padding: 16px 20px; border-radius: 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; color: #000; background: var(--celeste); transition: background-color .2s, color .2s, opacity .2s; }
+  #resultado.ok { background: #71dd8c; } #resultado.moho { background: #d92d20; color: #fff; } #resultado.deforme { background: #b899eb; } #resultado.revisar { background: #ffb340; }
+  #veredicto { font-size: clamp(24px, 7vw, 32px); font-weight: 600; line-height: 1.2; } #detalle { font-size: 14px; } #veredicto, #detalle { position: relative; z-index: 1; background: inherit; } #miniatura { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; grid-column: 2; grid-row: 1 / 3; } #resultado.anterior { opacity: .45; }
+  #disparar { position: relative; } #disparar .i { transition: transform .28s var(--curva); }
+  #cola { display: grid; gap: 8px; padding: 12px; } #cola .aviso { padding: 4px; }
   @media (orientation: landscape) and (min-width: 640px) {
-    .encendida .contenido { max-width: 1200px; } #visor { max-width: none; margin: 0; grid-column: 1; grid-row: 1 / 4; } #paso { text-align: left; padding: 0 4px; }
+    .encendida .pagina { max-width: 1200px; } #visor { max-width: none; margin: 0; grid-column: 1; grid-row: 1 / 4; } #paso { text-align: left; padding: 0 4px; }
     .encendida #estacion { grid-template-columns: min(56%, calc(100vh - 24px)) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 8px 16px; }
   }
 </style>
@@ -39,45 +37,48 @@
 
   <div id="app" class="app" hidden>
     {{marco.html}}
-    <main class="contenido">
-      <div class="titulo"><h1>Cámara fija</h1><span class="pastilla nada"><span class="punto"></span>Apagada</span></div>
-      <section id="preparar" class="caja">
-        <header><h2>Prepara la estación</h2></header>
-        <ol class="pasos">
-          <li>Fija el celular en un soporte, mirando la corona del panetón.</li>
-          <li>Conéctalo al cargador, limpia el lente y deja la luz siempre igual.</li>
-          <li>Enciende la cámara y centra el panetón en el recuadro.</li>
-        </ol>
-        <div class="fila">
-          <div><label for="nombre">Nombre de la cámara</label><input id="nombre" type="text" maxlength="40" value="CAMARA-01" autocomplete="off"></div>
-          <div><label for="lote">Lote</label><input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off"></div>
-        </div>
-        <button id="encender" type="button" class="principal grande"><svg class="i"><use href="#i-camara"/></svg>Encender cámara</button>
-      </section>
-      <section id="estacion" hidden>
-        <div class="barra"><strong id="titulo">CAMARA-01</strong><span class="pastilla ok"><span class="punto"></span>Encendida</span></div>
-        <div id="visor"><video id="video" playsinline muted autoplay></video><div id="guia"></div></div>
-        <p id="paso" role="status"></p>
-        <div class="mandos">
-          <section id="resultado" hidden aria-live="assertive"><svg class="i"><use id="r-icono" href="#i-ok"/></svg><p id="veredicto"></p><p id="detalle"></p></section>
-          <button id="disparar" type="button" class="principal grande"><svg class="i"><use href="#i-camara"/></svg>Tomar foto</button>
-          <div class="opciones" role="group" aria-label="Cómo se dispara">
-            <button id="manual" type="button" aria-pressed="true">Manual</button><button id="automatico" type="button" aria-pressed="false">Automático</button>
-          </div>
+    <div class="pagina">
+      <main class="centro">
+        <div class="titulo"><h1>Prepara la estación</h1></div>
+        <section id="preparar" class="bloque">
+          <header><h2>Antes de encender</h2><span class="etiqueta nada"><span class="punto"></span>Apagada</span></header>
+          <ol class="avisos pasos">
+            <li class="aviso"><span class="cuadro"></span><div>Fija el celular en un soporte<span class="suave">Mirando la corona del panetón</span></div></li>
+            <li class="aviso"><span class="cuadro"></span><div>Conéctalo al cargador y limpia el lente<span class="suave">Deja la luz siempre igual</span></div></li>
+            <li class="aviso"><span class="cuadro"></span><div>Enciende la cámara<span class="suave">Centra el panetón en el recuadro</span></div></li>
+          </ol>
           <div class="fila">
-            <button id="linterna" type="button" aria-pressed="false" hidden><svg class="i"><use href="#i-rayo"/></svg><span>Linterna</span></button>
-            <button id="apagar" type="button"><svg class="i"><use href="#i-apagar"/></svg>Apagar cámara</button>
+            <div><label for="nombre">Nombre de la cámara</label><input id="nombre" type="text" maxlength="40" value="CAMARA-01" autocomplete="off"></div>
+            <div><label for="lote">Lote</label><input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off"></div>
           </div>
-        </div>
-      </section>
-      <p id="error" class="error" role="alert" hidden></p>
-      <section id="cola" class="caja" style="margin-top:12px" hidden>
-        <div><svg class="i"><use href="#i-subir"/></svg><p id="cola-texto" role="status"></p></div>
-        <div class="fila" id="cola-botones"><button id="reintentar" type="button">Enviar ahora</button><button id="descartar" type="button" hidden>Descartar rechazadas</button></div>
-      </section>
-      <section class="aviso" id="ficha-caja" style="margin-top:16px"><svg class="i"><use href="#i-info"/></svg><p id="ficha" style="margin:0"></p></section>
-      <p class="credito">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a>.</p>
-    </main>
+          <button id="encender" type="button" class="principal grande"><svg class="i"><use href="#i-camara"/></svg>Encender cámara</button>
+        </section>
+        <section id="estacion" hidden>
+          <div class="barra"><strong id="titulo">CAMARA-01</strong><span class="etiqueta ok"><span class="punto"></span>Encendida</span></div>
+          <div id="visor"><video id="video" playsinline muted autoplay></video><div id="guia"></div></div>
+          <p id="paso" role="status"></p>
+          <div class="mandos">
+            <section id="resultado" hidden aria-live="assertive"><p id="veredicto"></p><p id="detalle"></p><img id="miniatura" alt=""></section>
+            <button id="disparar" type="button" class="principal grande"><svg class="i"><use id="d-icono" href="#i-camara"/></svg><span id="d-texto">Tomar foto</span></button>
+            <div class="opciones" role="group" aria-label="Cómo se dispara">
+              <button id="manual" type="button" aria-pressed="true">Manual</button><button id="automatico" type="button" aria-pressed="false">Automático</button>
+            </div>
+            <div class="fila">
+              <button id="linterna" type="button" aria-pressed="false" hidden><svg class="i"><use href="#i-rayo"/></svg><span>Linterna</span></button>
+              <button id="apagar" type="button"><svg class="i"><use href="#i-apagar"/></svg>Apagar cámara</button>
+            </div>
+          </div>
+        </section>
+        <p id="error" class="error" role="alert" hidden></p>
+        <section id="cola" class="bloque" hidden>
+          <div class="aviso"><span class="cuadro"><svg class="i"><use href="#i-subir"/></svg></span><div><span id="cola-texto" role="status"></span><span class="suave" id="cola-detalle"></span></div></div>
+          <div class="fila" id="cola-botones"><button id="reintentar" type="button">Enviar ahora</button><button id="descartar" type="button" hidden>Descartar rechazadas</button></div>
+        </section>
+        <div class="aviso" id="pantalla" hidden><span class="cuadro"><svg class="i"><use href="#i-info"/></svg></span><div>Este celular no deja mantener la pantalla encendida<span class="suave">Quita el apagado automático en sus ajustes</span></div></div>
+        <details id="ficha" class="nota-modelo"></details>
+        <p class="credito de-celular">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a></p>
+      </main>
+    </div>
   </div>
 <script>
 {{comun.js}}
@@ -183,10 +184,14 @@ const esperas = new Map(), avisar = (id, r) => { esperas.get(id)?.(r); esperas.d
 async function mostrarCola() {
   const fotos = await cola.todas(), malas = fotos.filter(f => f.rechazo);
   pendientes = fotos.length - malas.length;
-  const partes = [];
-  if (pendientes) partes.push(`${pendientes} ${pendientes === 1 ? "foto guardada" : "fotos guardadas"} en el celular. Se ${pendientes === 1 ? "enviará sola" : "enviarán solas"}.` + (cola.bd && !cola.memoria.size ? "" : " No cierres esta página."));
-  if (malas.length) partes.push(`${malas.length} ${malas.length === 1 ? "rechazada" : "rechazadas"}: ${malas[0].rechazo}`);
-  $("cola-texto").textContent = partes.join(" "); $("cola").hidden = !partes.length;
+  const partes = [], detalle = [];
+  if (pendientes) {
+    partes.push(`${pendientes} ${pendientes === 1 ? "foto guardada" : "fotos guardadas"} en el celular.`);
+    detalle.push(`Se ${pendientes === 1 ? "enviará sola" : "enviarán solas"} al volver la conexión.` + (cola.bd && !cola.memoria.size ? "" : " No cierres esta página."));
+  }
+  if (malas.length) { partes.push(`${malas.length} ${malas.length === 1 ? "rechazada" : "rechazadas"}.`); detalle.push(malas[0].rechazo); }
+  $("cola-texto").textContent = partes.join(" "); $("cola-detalle").textContent = detalle.join(" ");
+  const estaba = !$("cola").hidden; $("cola").hidden = !partes.length; if (partes.length && !estaba) mover($("cola"), [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }]);
   $("reintentar").hidden = !pendientes; $("descartar").hidden = !malas.length;
 }
 const PASOS = {
@@ -210,11 +215,19 @@ function mostrarPaso() {
   // Mientras se espera o se analiza el siguiente, el veredicto en pantalla es del panetón anterior
   $("resultado").classList.toggle("anterior", ocupada || (enAuto && auto.estado === "espera"));
 }
-function mostrarResultado(clase, texto, detalle, nombre) {
-  $("resultado").hidden = false; $("resultado").className = clase; $("r-icono").setAttribute("href", "#i-" + nombre);
-  $("veredicto").textContent = texto; $("detalle").textContent = detalle;
+let nueva = "", vista = "";
+// La foto recién tomada viaja del recuadro a la tarjeta. El texto se lee desde el primer instante: el movimiento no lo retrasa
+function mostrarResultado(clase, texto, detalle) {
+  const entra = $("resultado").hidden; $("resultado").hidden = false; $("resultado").className = clase; $("veredicto").textContent = texto; $("detalle").textContent = detalle;
+  if (vista) URL.revokeObjectURL(vista); $("miniatura").src = vista = nueva;
+  if (entra) mover($("resultado"), [{ transform: "scaleY(.6)", transformOrigin: "50% 100%" }, { transform: "none", transformOrigin: "50% 100%" }]);
+  morfar($("miniatura"), $("guia").getBoundingClientRect(), 360);
 }
-
+// El botón pasa a "Analizando" y vuelve; el disparo ya ocurrió antes de que se mueva nada
+function mostrarAnalisis(si) {
+  $("estacion").classList.toggle("analizando", si); $("disparar").disabled = si; $("d-texto").textContent = si ? "Analizando" : "Tomar foto";
+  $("d-icono").setAttribute("href", si ? "#i-gira" : "#i-camara"); $("d-icono").parentElement.classList.toggle("gira", si);
+}
 async function encender() {
   mostrarError("error");
   if (!navigator.mediaDevices?.getUserMedia)
@@ -244,7 +257,7 @@ function apagar() {
 // Que la pantalla no se apague mientras el celular está fijo
 async function noDormir() {
   try { pantalla = await navigator.wakeLock.request("screen"); }
-  catch { $("ficha").textContent = "Este celular no deja mantener la pantalla encendida: quita el apagado automático en sus ajustes. " + $("ficha").dataset.modelo; }
+  catch { $("pantalla").hidden = false; }
 }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && flujo) { video.play().catch(() => {}); noDormir(); latir(); vaciar(); }
@@ -264,26 +277,26 @@ function ponerAuto(si) {
 }
 async function disparar() {
   if (ocupada || !video.videoWidth) return;
-  ocupada = true; $("disparar").disabled = true; mostrarError("error"); mostrarPaso();
+  ocupada = true; mostrarError("error"); mostrarPaso();
   const inicio = performance.now();
   try {
     const marco = recuadro(), lado = Math.min(1600, marco[2]), c = document.createElement("canvas");
     c.width = c.height = lado; c.getContext("2d").drawImage(video, ...marco, 0, 0, lado, lado);
     const foto = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9));
-    const id = nuevoId();
+    const id = nuevoId(); nueva = URL.createObjectURL(foto); mostrarAnalisis(true);
     const respuesta = new Promise(ok => esperas.set(id, ok));
     await cola.poner({ id, camara: $("titulo").textContent, lote: $("lote").value.trim(), datos: await foto.arrayBuffer() });
     vaciar();
     const r = await respuesta;
     if (!r) {
-      mostrarResultado("", "Foto guardada en el celular", "Todavía no se pudo analizar. Puedes seguir con el siguiente panetón.", "subir");
+      mostrarResultado("", "Foto guardada en el celular", "Todavía no se pudo analizar. Puedes seguir con el siguiente panetón.");
       return;
     }
     const seg = ((performance.now() - inicio) / 1000).toFixed(1);
     mostrarResultado(r.resultado, r.resultado === "sin_modelo" ? "Foto guardada" : TEXTO[r.resultado], [r.resultado === "sin_modelo" ? "Sin modelo: confírmala en el dashboard" : r.resultado === "moho" ? "Separa este panetón" : "",
-      "moho" in r.probabilidades && "Probabilidad de moho: " + pct(r.probabilidades.moho), r.lote, seg + " s"].filter(Boolean).join(" · "), ICONO[r.resultado]);
+      "moho" in r.probabilidades && "Probabilidad de moho: " + pct(r.probabilidades.moho), r.lote, seg + " s"].filter(Boolean).join(" · "));
   } catch (e) { mostrarError("error", new Error("Esta foto no se registró. Tómala otra vez.")); }
-  finally { ocupada = false; $("disparar").disabled = false; mostrarPaso(); }
+  finally { ocupada = false; mostrarAnalisis(false); mostrarPaso(); }
 }
 $("encender").onclick = () => encender().catch(e => mostrarError("error", e));
 $("apagar").onclick = apagar;
@@ -300,7 +313,7 @@ $("descartar").onclick = async () => { for (const f of await cola.todas()) if (f
 addEventListener("online", () => { fallos = 0; vaciar(); });
 addEventListener("salir", () => { if (flujo) apagar(); });
 pedirClave(async m => {
-  $("ficha").textContent = $("ficha").dataset.modelo = fichaModelo(m);
+  ponerFicha(m);
   if (!cola.bd) await cola.abrir();
   vaciar();  // lo que quedó de la vez anterior
 });

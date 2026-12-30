@@ -2,76 +2,68 @@
 <html lang="es">
 <head>
 {{cabeza.html}}
-<title>VisionQC Panetones</title>
+<title>Inicio · VisionQC Panetones</title>
 <style>
-  .hola { margin: 8px 0 16px; }
-  .accesos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); margin-bottom: 16px; }
-  a.kpi { grid-template-columns: auto 1fr; align-items: center; gap: 16px; min-height: 92px; text-decoration: none; } a.kpi .i { width: 36px; height: 36px; } a.kpi strong { display: block; font-size: 1.125rem; font-weight: 600; } a.kpi span { font-size: .875rem; }
-  .cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin: 16px 0; align-items: start; }
-  .boton input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  #captura .fila, #captura .suave { margin-top: 12px; }
-  #foto { width: 100%; max-height: 340px; object-fit: contain; border-radius: var(--r-m); background: var(--hundido); }
-  #resultado > * + * { margin-top: 12px; }
-  .cifras { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 12px; } .cifras div { padding: 12px 16px; border-radius: var(--r-m); background: var(--hundido); }
-  .cifras dt { display: flex; align-items: center; gap: 8px; font-size: .8125rem; } .cifras dd { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.33; font-variant-numeric: tabular-nums; }
-  #lista li { display: flex; gap: 12px; align-items: center; padding: 8px 12px 8px 8px; border-radius: var(--r-m); } #lista li:nth-child(odd) { background: var(--hundido); }
-  #lista img { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; flex: none; } #lista div { min-width: 0; flex: 1; font-size: .875rem; overflow-wrap: anywhere; } #lista strong { display: block; font-weight: 600; }
+  .accesos { display: grid; gap: var(--sep); grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); } .accesos .kpi > div { flex-wrap: nowrap; } .accesos .kpi strong { font-size: 24px; line-height: 36px; } .accesos .kpi .i { width: 24px; height: 24px; } .accesos .kpi:hover .i { transform: translate(2px, -2px); } .accesos .i { transition: transform .16s var(--curva); }
+  .mitades { display: grid; gap: var(--sep); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .boton input { position: absolute; opacity: 0; width: 1px; height: 1px; } #captura { display: grid; gap: 12px; } #captura > header { margin: 0; }
+  #foto { width: 100%; max-height: 340px; object-fit: contain; border-radius: 16px; background: var(--tenue); } #resultado { display: grid; gap: 12px; } #resultado > header { margin: 0; } #veredicto { font-size: 24px; line-height: 32px; font-weight: 600; }
+  .cifras { display: grid; gap: 14px; } .cifras div { display: flex; align-items: center; justify-content: space-between; } .cifras dt { display: flex; align-items: center; gap: 6px; } .cifras dd { font-variant-numeric: tabular-nums; }
+  .cifras + p { margin-top: 16px; } #lista img { border-radius: 50%; } #lista .etiqueta { margin-top: 4px; }
 </style>
 </head>
-<body>
+<body class="con-derecha">
   {{iconos.html}}
   {{entrada.html}}
 
   <div id="app" class="app" hidden>
     {{marco.html}}
-    <main class="contenido">
-      <div class="hola"><h1>Inspección de panetones</h1><p class="suave">Elige qué hace este dispositivo.</p></div>
-      <div class="rejilla accesos">
-        <a class="kpi azul" href="camara"><svg class="i"><use href="#i-camara"/></svg><div><strong>Cámara fija</strong><span>Este celular toma las fotos en la estación</span></div></a>
-        <a class="kpi" href="dashboard"><svg class="i"><use href="#i-tablero"/></svg><div><strong>Dashboard</strong><span>Este dispositivo muestra resultados y alertas</span></div></a>
-      </div>
-      <section class="aviso"><svg class="i"><use href="#i-info"/></svg><p id="ficha"></p></section>
-      <div class="rejilla cols">
-        <section class="caja" id="captura">
-          <header><h2>Inspeccionar un panetón a mano</h2></header>
-          <label for="lote">Lote</label>
-          <input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off">
-          <div class="fila">
-            <label class="boton principal"><svg class="i"><use href="#i-camara"/></svg>Tomar foto<input id="camara" type="file" accept="image/*" capture="environment"></label>
-            <label class="boton"><svg class="i"><use href="#i-imagen"/></svg>Elegir foto<input id="archivo" type="file" accept="image/*"></label>
-          </div>
-          <p class="suave">Quita la bolsa y acércate: la corona del panetón debe llenar la foto, con buena luz.</p>
-          <p id="estado" class="suave" role="status"></p>
-          <p id="error" class="error" role="alert" hidden></p>
-        </section>
-        <section class="caja" id="resultado" hidden>
-          <img id="foto" alt="Foto inspeccionada">
-          <div id="veredicto" class="veredicto" role="status"></div>
-          <p id="detalle" class="suave"></p>
-          <p class="rotulo">¿Qué era en realidad?</p>
-          <div class="opciones" id="revision">
-            <button type="button" class="ok" data-etiqueta="ok" aria-pressed="false">Sano</button>
-            <button type="button" class="moho" data-etiqueta="moho" aria-pressed="false">Con moho</button>
-          </div>
-        </section>
-        <section class="caja">
-          <header><h2 id="titulo-resumen">Resumen</h2></header>
-          <dl class="cifras">
-            <div><dt>Inspeccionados</dt><dd id="n-total">0</dd></div>
-            <div><dt><span class="punto ok"></span>Sin moho visible</dt><dd id="n-ok">0</dd></div>
-            <div><dt><span class="punto moho"></span>Moho detectado</dt><dd id="n-moho">0</dd></div>
-            <div><dt><span class="punto revisar"></span>Revisar a mano</dt><dd id="n-revisar">0</dd></div>
-          </dl>
-          <p id="aciertos" class="suave"></p>
-        </section>
-      </div>
-      <section class="caja">
-        <header><h2>Últimas inspecciones</h2></header>
-        <ul id="lista"></ul>
-        <div id="vacia" class="vacio"><svg class="i"><use href="#i-imagen"/></svg>Todavía no hay inspecciones. Toma la primera foto.</div>
-      </section>
-      <p class="credito">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a>.</p>
-    </main>
+    <div class="pagina">
+      <main class="centro">
+        <div class="titulo"><h1>Elige qué hace este dispositivo</h1><details id="ficha" class="nota-modelo"></details></div>
+        <div class="accesos">
+          <a class="kpi" href="camara"><p>Toma las fotos en la estación</p><div><strong>Cámara fija</strong><svg class="i"><use href="#i-flecha"/></svg></div></a>
+          <a class="kpi" href="dashboard"><p>Muestra resultados y alertas</p><div><strong>Dashboard</strong><svg class="i"><use href="#i-flecha"/></svg></div></a>
+        </div>
+        <div class="mitades">
+          <section class="bloque" id="captura">
+            <header><h2>Inspeccionar a mano</h2></header>
+            <div><label for="lote">Lote</label><input id="lote" type="text" maxlength="40" placeholder="Ej.: L001" autocomplete="off"></div>
+            <div class="fila">
+              <label class="boton principal"><svg class="i"><use href="#i-camara"/></svg><span id="tomar">Tomar foto</span><input id="camara" type="file" accept="image/*" capture="environment"></label>
+              <label class="boton"><svg class="i"><use href="#i-imagen"/></svg>Elegir foto<input id="archivo" type="file" accept="image/*"></label>
+            </div>
+            <p class="suave">Quita la bolsa y acércate: la corona del panetón debe llenar la foto, con buena luz.</p>
+            <p id="estado" class="suave" role="status"></p>
+            <p id="error" class="error" role="alert" hidden></p>
+          </section>
+          <section class="bloque" id="resultado" hidden>
+            <header><h2>Resultado</h2><span id="r-etiqueta"></span></header>
+            <img id="foto" alt="Foto inspeccionada">
+            <div><p id="veredicto" role="status"></p><p id="detalle" style="color:var(--suave)"></p></div>
+            <div><p class="rotulo">¿Qué era en realidad?</p>
+              <div class="opciones" id="revision">
+                <button type="button" class="ok" data-etiqueta="ok" aria-pressed="false">Sano</button>
+                <button type="button" class="moho" data-etiqueta="moho" aria-pressed="false">Con moho</button>
+              </div></div>
+          </section>
+          <section class="bloque">
+            <header><h2 id="titulo-resumen">Resumen</h2></header>
+            <dl class="cifras">
+              <div><dt>Inspeccionados</dt><dd id="n-total">0</dd></div>
+              <div><dt class="ok"><span class="punto"></span>Sin moho visible</dt><dd id="n-ok">0</dd></div>
+              <div><dt class="moho"><span class="punto"></span>Moho detectado</dt><dd id="n-moho">0</dd></div>
+              <div><dt class="revisar"><span class="punto"></span>Revisar a mano</dt><dd id="n-revisar">0</dd></div>
+            </dl>
+            <p id="aciertos" class="suave"></p>
+          </section>
+        </div>
+      </main>
+      <aside class="derecha">
+        <section><h2>Actividad</h2><ul id="lista" class="avisos hilo"></ul><p id="vacia" class="vacio"><svg class="i"><use href="#i-imagen"/></svg>Todavía no hay inspecciones.</p></section>
+        <p class="credito de-celular">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a></p>
+      </aside>
+    </div>
   </div>
 <script>
 {{comun.js}}
@@ -83,20 +75,20 @@ async function refrescar() {
   const [r, items] = await Promise.all([api("resumen?" + consulta()), api("resultados?" + consulta({ limite: 20 }))]);
   if (turno !== espera) return;  // llegó una consulta más nueva
   $("titulo-resumen").textContent = r.lote ? "Resumen del lote " + r.lote : "Resumen de todos los lotes";
-  $("n-total").textContent = r.total + (r.total >= r.tope ? "+" : "");
-  for (const k of ["ok", "moho", "revisar"]) $("n-" + k).textContent = r.por_resultado[k] || 0;
+  rodar($("n-total"), r.total + (r.total >= r.tope ? "+" : ""));
+  for (const k of ["ok", "moho", "revisar"]) rodar($("n-" + k), r.por_resultado[k] || 0);
   $("aciertos").textContent = r.confirmados
     ? `Acertó en ${r.aciertos} de ${r.confirmados} que confirmaste. Moho que no vio: ${r.moho_no_visto} de ${r.moho_confirmado}.`
     : "Confirma qué era cada panetón para medir los aciertos.";
   $("vacia").hidden = items.length > 0;
-  $("lista").replaceChildren(...items.map(i => {
-    const li = crear("li"), img = crear("img"), div = crear("div");
-    img.src = i.foto; img.alt = ""; img.loading = "lazy";
-    div.append(crear("strong", i.lote), crear("span", [new Date(i.fecha).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" }),
-      "moho" in i.probabilidades && "moho " + pct(i.probabilidades.moho), i.revision && "era " + REAL[i.revision]].filter(Boolean).join(" · "), "suave"));
-    li.append(img, div, pastilla(i.resultado, TEXTO[i.resultado], ICONO[i.resultado])); return li;
-  }));
+  conciliar($("lista"), items.slice(0, 8), i => {
+    const li = crear("li"), img = crear("img"), d = crear("span", "", "suave"); img.src = i.foto; img.alt = ""; img.loading = "lazy";
+    li.append(aviso(img, TEXTO[i.resultado], d)); return detallar(li, i);
+  }, detallar, cargada);
+  cargada = true;
 }
+let cargada = false;
+const detallar = (li, i) => { li.querySelector(".suave").textContent = [i.lote, hace(i.fecha), i.revision && "era " + REAL[i.revision]].filter(Boolean).join(" · "); return li; };
 // Se reduce en el celular: sube más rápido, corrige el giro y no envía la ubicación de la foto
 async function preparar(archivo) {
   let bmp;
@@ -120,10 +112,10 @@ async function inspeccionar(e) {
     const r = await api("inspecciones?" + consulta(), { method: "POST", body: foto, headers: { "content-type": "image/jpeg" } });
     actual = r.id;
     URL.revokeObjectURL($("foto").src); $("foto").src = URL.createObjectURL(foto);
-    $("veredicto").className = "veredicto " + r.resultado; $("veredicto").replaceChildren(icono(ICONO[r.resultado]), crear("strong", TEXTO[r.resultado]));
+    $("veredicto").textContent = TEXTO[r.resultado]; $("r-etiqueta").replaceChildren(etiqueta(r.resultado, r.resultado === "moho" ? "Separa este panetón" : TEXTO[r.resultado], ICONO[r.resultado]));
     $("detalle").textContent = `${"moho" in r.probabilidades ? `Probabilidad de moho: ${pct(r.probabilidades.moho)} · ` : ""}Lote ${r.lote}`;
-    marcar(null); $("resultado").hidden = false;
-    $("resultado").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const boton = $("tomar").closest(".boton").getBoundingClientRect();
+    marcar(null); $("resultado").hidden = false; $("tomar").textContent = "Tomar otra"; morfar($("resultado"), boton, 360);
     await refrescar();
   } catch (err) { mostrarError("error", err); }
   finally { $("captura").classList.remove("ocupado"); $("estado").textContent = ""; }
@@ -135,7 +127,7 @@ $("revision").onclick = async e => {
   try { await api(`inspecciones/${actual}/revision?etiqueta=${etiqueta}`, { method: "PUT" }); marcar(etiqueta); await refrescar(); }
   catch (err) { mostrarError("error", err); }
 };
-pedirClave(async m => { $("ficha").textContent = fichaModelo(m); await refrescar(); });
+pedirClave(async m => { ponerFicha(m); await refrescar(); });
 </script>
 </body>
 </html>

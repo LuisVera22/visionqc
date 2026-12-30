@@ -1,22 +1,29 @@
 <aside class="lateral">
       <a class="marca-app" href="."><svg class="i"><use href="#i-marca"/></svg>VisionQC</a>
       <nav aria-label="Secciones">
+        <h2>Pantallas</h2>
         <a href="."><svg class="i"><use href="#i-inicio"/></svg>Inicio</a>
         <a href="camara"><svg class="i"><use href="#i-camara"/></svg>Cámara fija</a>
         <a href="dashboard"><svg class="i"><use href="#i-tablero"/></svg>Dashboard</a>
+        <h2>Inspecciones</h2>
         <a href="dashboard#seccion-alertas"><svg class="i"><use href="#i-campana"/></svg>Alertas<span class="cuenta" data-alertas hidden></span></a>
+        <a href="dashboard#seccion-camaras"><svg class="i"><use href="#i-senal"/></svg>Cámaras</a>
         <a href="dashboard#seccion-historial"><svg class="i"><use href="#i-historial"/></svg>Historial</a>
       </nav>
-      <div class="pie">
-        <button type="button" data-hacer="tema"><svg class="i"><use href="#i-tema"/></svg><span data-tema-texto></span></button>
-        <button type="button" data-hacer="salir"><svg class="i"><use href="#i-salir"/></svg>Salir</button>
-      </div>
+      <p class="pie credito">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a></p>
     </aside>
     <header class="superior">
-      <a class="marca-app" href="."><svg class="i"><use href="#i-marca"/></svg>VisionQC</a>
       <div>
+        <a class="marca-app de-celular" href="."><svg class="i"><use href="#i-marca"/></svg>VisionQC</a>
+        <button type="button" class="icono de-escritorio" data-hacer="lateral" title="Menú"><svg class="i"><use href="#i-panel"/></svg><span class="solo-lector">Mostrar u ocultar el menú</span></button>
+        <p class="migas"><span>VisionQC</span><i>/</i><span data-pagina></span></p>
+      </div>
+      <div id="cabecera">
         <button type="button" class="icono" data-hacer="tema"><svg class="i"><use href="#i-tema"/></svg><span class="solo-lector" data-tema-texto></span></button>
-        <button type="button" class="icono" data-hacer="salir"><svg class="i"><use href="#i-salir"/></svg><span class="solo-lector">Salir</span></button>
+        <a class="boton icono de-escritorio" href="dashboard#seccion-historial" title="Historial"><svg class="i"><use href="#i-historial"/></svg><span class="solo-lector">Historial</span></a>
+        <a class="boton icono de-escritorio" href="dashboard#seccion-alertas" title="Alertas"><svg class="i"><use href="#i-campana"/></svg><span class="solo-lector">Alertas</span><span class="cuenta" data-alertas hidden></span></a>
+        <button type="button" class="icono solo-ancho" data-hacer="derecha" title="Barra derecha"><svg class="i" style="transform:scaleX(-1)"><use href="#i-panel"/></svg><span class="solo-lector">Mostrar u ocultar la barra derecha</span></button>
+        <button type="button" class="icono" data-hacer="salir" title="Salir"><svg class="i"><use href="#i-salir"/></svg><span class="solo-lector">Salir</span></button>
       </div>
     </header>
     <nav class="inferior" aria-label="Secciones">
@@ -25,3 +32,4 @@
       <a href="dashboard"><svg class="i"><use href="#i-tablero"/></svg>Dashboard</a>
       <a href="dashboard#seccion-alertas"><svg class="i"><use href="#i-campana"/></svg>Alertas<span class="cuenta" data-alertas hidden></span></a>
     </nav>
+    <dialog id="ampliada" aria-label="Foto ampliada"><img alt="Foto ampliada"><p></p><button type="button">Cerrar</button></dialog>

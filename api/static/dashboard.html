@@ -4,127 +4,122 @@
 {{cabeza.html}}
 <title>Dashboard · VisionQC Panetones</title>
 <style>
-  .titulo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px 24px; margin: 0 0 16px; }
-  .titulo h1 { align-self: center; } .titulo .estado { order: 1; flex: 1 1 100%; } .estado { display: flex; flex-wrap: wrap; gap: 8px; } #camaras { display: contents; }
-  .filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .filtros > div { flex: 1 1 130px; max-width: 170px; }
-  #app .aviso { margin-bottom: 16px; } #error { margin-bottom: 16px; }
-  .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; } .mitad { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); margin-bottom: 16px; }
-  .extras { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin-bottom: 16px; }
-  .extra { display: flex; gap: 16px; align-items: center; } .extra > .i { width: 48px; height: 48px; padding: 12px; border-radius: var(--r-m); background: var(--hundido); } .extra .valor { font-size: 1.25rem; font-weight: 600; line-height: 1.4; } .extra .nota { font-size: .8125rem; color: var(--suave); }
+  .ancho-angosto, .mitades { display: grid; gap: var(--sep); } .centro > *, .derecha > * { min-width: 0; }
+  .buscar { position: relative; } .buscar .i { position: absolute; left: 10px; top: 50%; translate: 0 -50%; width: 16px; height: 16px; color: var(--suave); pointer-events: none; } .buscar input { padding-left: 32px; border-color: transparent; border-radius: 16px; width: 128px; }
+  .titulo select { width: auto; field-sizing: content; padding: 0 28px 0 8px; appearance: none; } .elegir { position: relative; } .elegir .i { position: absolute; right: 6px; top: 50%; translate: 0 -50%; width: 14px; height: 14px; color: var(--suave); pointer-events: none; }
 
-  #ultima { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  #u-foto { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--r-m); background: var(--hundido); }
-  #ultima > div { display: grid; gap: 14px; } .datos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 16px; margin: 0; } .datos dt { font-size: .8125rem; color: var(--suave); } .datos dd { margin: 0; font-size: .9375rem; overflow-wrap: anywhere; }
-  .prob { display: grid; gap: 6px; font-size: .875rem; } .prob p { display: flex; justify-content: space-between; gap: 8px; }
+  #ultima { display: grid; gap: 24px; grid-template-columns: minmax(0, 246px) minmax(0, 1fr); align-items: start; } #ultima .foto { width: 100%; border-radius: 16px; } #u-foto { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--tenue); }
+  #ultima > div { display: grid; gap: 16px; } #u-veredicto { font-size: 24px; line-height: 32px; font-weight: 600; } .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; } .datos div:last-child { grid-column: 1 / -1; } .datos dt { font-size: 12px; line-height: 16px; color: var(--suave); } .datos dd { overflow-wrap: anywhere; }
+  .prob { display: grid; gap: 8px; } .prob p { display: flex; justify-content: space-between; } .tira span { transition: flex-basis .5s var(--curva); }
+  .filas { display: grid; gap: 14px; } .filas div { display: grid; gap: 2px; } .filas dt { color: var(--suave); font-size: 12px; line-height: 16px; } .filas dd { min-height: 24px; display: flex; align-items: center; }
 
-  #alertas { display: grid; gap: 8px; max-height: 560px; overflow-y: auto; } #alertas li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: var(--r-m); background: var(--hundido); }
-  #alertas img { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; } #alertas .que { display: grid; gap: 4px; align-content: start; justify-items: start; } #alertas .fila { grid-column: 1 / -1; } #alertas .fila button { flex: 1 1 100px; padding: 8px 10px; } #alertas button:not(.principal) { background: var(--elevado); }
+  .barras { display: grid; grid-template-columns: auto 1fr; gap: 0 16px; height: 196px; } .eje { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 28px; color: var(--suave); font-size: 12px; line-height: 16px; text-align: right; } .eje span { margin: -8px 0; }
+  .columnas { display: flex; min-width: 0; } .col { position: relative; flex: 1; min-width: 0; padding-bottom: 28px; display: flex; flex-direction: column; justify-content: end; align-items: center; border-radius: 8px; outline-offset: -2px; } .col i { width: min(28px, 100% - 3px); border-radius: 8px; background: var(--barra); transition: height .5s var(--curva), background-color .2s; } .col.angosta i { border-radius: 4px; } .col.ahora i, .col:hover i, .col:focus i { background: var(--barra-ahora); }
+  .col small { position: absolute; bottom: 0; font-size: 12px; line-height: 16px; color: var(--suave); white-space: nowrap; } .col em { position: absolute; z-index: 2; bottom: calc((100% - 28px) * var(--alto) + 34px); padding: 4px 12px; border-radius: 12px; background: rgba(0,0,0,.86); color: #fff; font-size: 12px; line-height: 16px; font-style: normal; white-space: nowrap; opacity: 0; transform: translateY(4px); transition: opacity .16s, transform .16s; pointer-events: none; } .col:hover em, .col:focus em { opacity: 1; transform: none; } .col:first-child em { left: 0; } .col:last-child em { right: 0; }
 
-  .dona { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; } .dona > div { position: relative; width: 168px; margin: 0 auto; } .dona svg { display: block; width: 100%; } .dona circle { fill: none; stroke-width: 16; }
-  .dona > div p { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: .8125rem; color: var(--suave); } .dona > div strong { font-size: 1.75rem; line-height: 1.2; font-weight: 600; color: var(--texto); }
-  .leyenda { flex: 1 1 200px; display: grid; gap: 4px; } .leyenda li { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: .9375rem; } .leyenda .i { width: 18px; height: 18px; color: var(--color-texto); } .leyenda b { margin-left: auto; font-weight: 600; } .leyenda .punto { width: 12px; height: 12px; border-radius: 4px; }
+  .dona { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px 32px; min-height: 196px; } .dona > div { position: relative; width: 132px; } .dona svg { display: block; } .dona circle { fill: none; stroke: var(--color); stroke-width: 28; transition: stroke-dasharray .5s var(--curva), stroke-dashoffset .5s var(--curva); } .dona .base { stroke: var(--tenue); } .dona p { position: absolute; inset: 0; display: grid; place-content: center; font-weight: 600; }
+  .leyenda { flex: 1 1 170px; display: grid; gap: 12px; } .leyenda li { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 20px; } .leyenda .i { width: 14px; height: 14px; color: var(--color-texto); } .leyenda b { margin-left: auto; font-size: 12px; font-weight: 400; }
 
-  #serie { position: relative; height: 200px; margin-left: 32px; } #serie .linea { position: absolute; left: 0; right: 0; border-top: 1px solid var(--borde); font-size: .75rem; color: var(--suave); } #serie .linea span { position: absolute; right: 100%; top: 0; transform: translateY(-50%); padding-right: 8px; }
-  #serie .barras { position: absolute; inset: 0 0 24px; display: flex; } #serie .col { position: relative; flex: 1; display: flex; align-items: end; justify-content: center; border-radius: 8px; outline-offset: -2px; }
-  #serie .col i { width: calc(100% - 4px); max-width: 44px; border-radius: 8px 8px 0 0; background: var(--serie-suave); } #serie .col.ahora i, #serie .col:hover i, #serie .col:focus i { background: var(--serie); }
-  #serie .col small { position: absolute; top: calc(100% + 4px); font-size: .75rem; color: var(--suave); white-space: nowrap; }
-  #serie .col em { position: absolute; z-index: 2; bottom: calc(var(--alto) + 6px); padding: 4px 12px; border-radius: 14px; background: #1c1c1e; color: #fff; font: 600 .8125rem/1.4 inherit; font-family: inherit; font-style: normal; white-space: nowrap; opacity: 0; pointer-events: none; } #serie .col:hover em, #serie .col:focus em { opacity: 1; }
-  #serie .col:first-child em { left: 0; } #serie .col:last-child em { right: 0; }
+  .alerta { width: 100%; text-align: left; background: none; justify-content: flex-start; align-items: flex-start; } .alerta .linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; } .alerta > .i { width: 14px; height: 14px; margin-top: 3px; color: var(--suave); transition: transform .28s var(--curva); } .alerta[aria-expanded=true] > .i { transform: rotate(180deg); } .alerta[aria-expanded=true] { background: var(--tenue); border-radius: 12px 12px 0 0; }
+  .detalle-alerta { background: var(--tenue); border-radius: 0 0 12px 12px; } .detalle-alerta > div { display: grid; gap: 8px; padding: 4px 8px 8px; } .detalle-alerta .foto { width: 100%; } .detalle-alerta img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; } .detalle-alerta .fila button { flex-basis: 90px; white-space: nowrap; } .detalle-alerta .fila .principal { flex-basis: 100%; } .detalle-alerta button:not(.principal, .foto) { background: var(--elevado); padding: 8px; }
 
-  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9375rem; } th { text-align: left; font-size: .8125rem; font-weight: 400; color: var(--suave); padding: 0 12px 8px; }
-  td { padding: 8px 12px; } tbody tr:nth-child(odd) td { background: var(--hundido); } tbody td:first-child { border-radius: var(--r-m) 0 0 var(--r-m); } tbody td:last-child { border-radius: 0 var(--r-m) var(--r-m) 0; }
-  td img { width: 48px; height: 48px; object-fit: cover; border-radius: 12px; } td .menor { display: block; white-space: nowrap; font-size: .8125rem; color: var(--suave); } td .pareja { display: flex; gap: 6px; } .modelo .menor { margin-top: 2px; } td button { padding: 6px 14px; font-size: .875rem; } tbody tr:nth-child(odd) button { background: var(--elevado); }
-  .pie-tabla { margin-top: 12px; }
-  @media (max-width: 1180px) { /* La tabla pasa a fichas: nada se corta ni hay que deslizar de lado */
-    thead { display: none; } tbody { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); } tbody tr { display: grid; grid-template-columns: 72px repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px 12px; padding: 12px; border-radius: var(--r-m); background: var(--hundido); }
-    tbody tr:nth-child(n) td { padding: 0; background: none; border-radius: 0; } tbody tr:nth-child(n) button { background: var(--elevado); } td img { width: 72px; height: 72px; } td:first-child { grid-row: span 3; } td[data-rotulo]::before { content: attr(data-rotulo); display: block; font-size: .8125rem; color: var(--suave); } td.ancho { grid-column: 2 / -1; } td.nivel { grid-column: 1 / 3; } td.todo { grid-column: 1 / -1; } td.todo button { flex: 1; } td.modelo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; } td:empty { display: none; }
+  td button, td > span:not(.etiqueta) { white-space: nowrap; } table { width: 100%; border-collapse: separate; border-spacing: 0; } th { text-align: left; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--suave); padding: 0 12px 8px; } td { padding: 8px 12px; height: 56px; } tbody tr:nth-child(odd) td { background: var(--fila); } tbody td:first-child { border-radius: 12px 0 0 12px; } tbody td:last-child { border-radius: 0 12px 12px 0; }
+  td img { width: 40px; height: 40px; object-fit: cover; } td .suave { display: block; white-space: nowrap; margin-top: 2px; } td .pareja { display: flex; gap: 6px; } td .pareja button { padding: 6px 12px; background: var(--elevado); } .recien td { animation: recien 1.6s ease-out; } @keyframes recien { from { background-color: var(--celeste); } }
+  .con-tabla { container-type: inline-size; } .pie-tabla { margin-top: 12px; }
+  @container (max-width: 780px) { /* La tabla pasa a fichas: nada se corta ni hay que deslizar de lado */
+    thead { display: none; } tbody { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); } tbody tr { display: grid; grid-template-columns: 64px repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px 12px; padding: 12px; border-radius: 16px; background: var(--fondo); }
+    tbody tr:nth-child(n) td { padding: 0; height: auto; background: none; border-radius: 0; } td:first-child { grid-row: span 3; } td img { width: 64px; height: 64px; } td.ancho { grid-column: 2 / -1; } td.nivel { grid-column: 1 / 3; } td.todo { grid-column: 1 / -1; } td.todo button { flex: 1; background: var(--tenue) !important; } td[data-rotulo]::before { content: attr(data-rotulo); display: block; font-size: 12px; line-height: 16px; color: var(--suave); margin-bottom: 2px; } td:empty { display: none; } .recien td { animation: none; } .recien { animation: recien 1.6s ease-out; }
   }
-  @media (max-width: 520px) { #ultima { grid-template-columns: 1fr; } #u-foto { aspect-ratio: 4 / 3; } .filtros { width: 100%; } .filtros > div { max-width: none; } #exportar { flex: none; width: 48px; padding: 0; } #exportar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .kpis { grid-template-columns: 1fr 1fr; gap: 12px; } .kpi { padding: 14px; } .kpi .cabeza { font-size: .875rem; gap: 4px; } .kpi .cabeza span { width: 28px; } #alertas li { padding: 10px; } #alertas .fila button { flex-basis: 84px; padding: 8px 4px; font-size: .875rem; } #alertas { max-height: none; } }
+  @media (max-width: 1279px) { .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; } .o6 { order: 6; } }
+  #ver-alertas { width: 100%; margin-top: 12px; }
+  /* Sin la barra derecha, las alertas van antes que la última inspección: se ven tres y las demás se piden */
+  @media (max-width: 1279px) { #alertas:not(.todas) li:nth-child(n+4):not(:has([aria-expanded="true"])) { display: none; } } @media (min-width: 1280px) { #ver-alertas { display: none; } }
+  @media (max-width: 1023px) { .titulo #exportar span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #exportar { width: 44px; padding: 0; } .buscar { flex: 1; } .buscar input { width: 100%; } .titulo .filtros { width: 100%; } }
+  .filtros { display: flex; align-items: center; gap: 8px; }
+  @media (min-width: 640px) { .mitades { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (min-width: 1024px) { .ancho-angosto { grid-template-columns: minmax(0, 1fr) 202px; } }
+  @media (max-width: 520px) { #ultima { grid-template-columns: 1fr; gap: 16px; } #u-foto { aspect-ratio: 4 / 3; } .filas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 </head>
-<body>
+<body class="con-derecha">
   {{iconos.html}}
   {{entrada.html}}
 
   <div id="app" class="app" hidden>
     {{marco.html}}
-    <main class="contenido">
-      <div class="titulo">
-        <h1>Dashboard de inspecciones</h1>
-        <div class="estado"><span id="luz" class="pastilla nada"><span class="punto"></span><span id="conexion">Conectando…</span></span><span id="camaras" class="estado"></span></div>
-        <div class="filtros">
-          <div><label for="periodo">Periodo</label><select id="periodo"><option value="0">Hoy</option><option value="6">Últimos 7 días</option><option value="29">Últimos 30 días</option></select></div>
-          <div><label for="lote">Lote</label><input id="lote" type="text" maxlength="40" placeholder="Todos" autocomplete="off"></div>
-          <button id="exportar" type="button" class="principal"><svg class="i"><use href="#i-bajar"/></svg><span>Exportar reporte</span></button>
+    <div class="pagina">
+      <main class="centro">
+        <div class="titulo o1"><h1>Resumen</h1><details id="ficha" class="nota-modelo"></details>
+          <div class="filtros">
+            <div class="buscar" id="buscar"><label class="solo-lector" for="lote">Lote</label><svg class="i"><use href="#i-lupa"/></svg><input id="lote" type="text" maxlength="40" placeholder="Buscar lote" autocomplete="off"></div>
+            <div class="elegir"><label class="solo-lector" for="periodo">Periodo</label><select id="periodo"><option value="0">Hoy</option><option value="6">Últimos 7 días</option><option value="29">Últimos 30 días</option></select><svg class="i"><use href="#i-abajo"/></svg></div>
+            <button id="exportar" type="button" title="Exportar reporte"><svg class="i"><use href="#i-bajar"/></svg><span>Exportar</span></button>
+          </div></div>
+        <p id="error" class="error o1" role="alert" hidden></p>
+
+        <div class="kpis o2">
+          <div class="kpi"><p>Inspecciones</p><div><span class="valor" id="n-total">0</span><span class="nota" id="nota-total"></span></div></div>
+          <div class="kpi"><p>Conformes</p><div><span class="valor" id="n-ok">0</span><span class="nota"><span id="nota-ok"></span><svg class="i"><use href="#i-ok"/></svg></span></div></div>
+          <div class="kpi"><p>Con moho</p><div><span class="valor" id="n-moho">0</span><span class="nota"><span id="nota-moho"></span><svg class="i"><use href="#i-alerta"/></svg></span></div></div>
+          <div class="kpi"><p>Aciertos del modelo</p><div><span class="valor" id="aciertos">—</span><span class="nota" id="nota-aciertos"></span></div></div>
         </div>
-      </div>
-      <p id="error" class="error" role="alert" hidden></p>
-      <section class="aviso"><svg class="i"><use href="#i-info"/></svg><p id="ficha"></p></section>
 
-      <div class="rejilla kpis">
-        <div class="kpi azul"><p class="cabeza">Muestras inspeccionadas<span><svg class="i"><use href="#i-camara"/></svg></span></p><p class="valor" id="n-total">0</p><p class="nota" id="nota-total"></p></div>
-        <div class="kpi"><p class="cabeza">Productos conformes<span><svg class="i"><use href="#i-ok"/></svg></span></p><p class="valor" id="n-ok">0</p><p class="nota" id="nota-ok"></p></div>
-        <div class="kpi" id="kpi-moho"><p class="cabeza">Productos con moho<span><svg class="i"><use href="#i-alerta"/></svg></span></p><p class="valor" id="n-moho">0</p><p class="nota" id="nota-moho"></p></div>
-        <div class="kpi"><p class="cabeza">Aciertos del modelo<span><svg class="i"><use href="#i-meta"/></svg></span></p><p class="valor" id="aciertos">—</p><p class="nota" id="nota-aciertos"></p></div>
-      </div>
-
-      <div class="rejilla mitad">
-        <section class="caja">
-          <header><h2>Última inspección</h2><span id="u-riesgo"></span></header>
-          <div id="ultima" hidden>
-            <img id="u-foto" alt="Foto de la última inspección">
-            <div>
-              <div id="u-veredicto" class="veredicto" role="status"></div>
-              <div class="prob" id="u-prob"><p><span>Probabilidad de moho</span><strong id="u-pct"></strong></p><div class="medidor"><span id="u-barra"></span></div></div>
-              <dl class="datos"><div><dt>Lote</dt><dd id="u-lote"></dd></div><div><dt>Cámara</dt><dd id="u-camara"></dd></div><div style="grid-column:1/-1"><dt>Fecha y hora</dt><dd id="u-hora"></dd></div></dl>
-              <div><p class="rotulo">¿Qué era en realidad?</p>
-                <div class="opciones" id="u-revision"><button type="button" class="ok" data-etiqueta="ok">Sano</button><button type="button" class="moho" data-etiqueta="moho">Con moho</button></div></div>
+        <div class="ancho-angosto o4">
+          <section class="bloque">
+            <header><h2>Última inspección</h2><span id="u-riesgo"></span></header>
+            <div id="ultima" hidden>
+              <button type="button" class="foto" data-ampliar><img id="u-foto" alt="Foto de la última inspección. Ampliar"></button>
+              <div>
+                <div><p id="u-veredicto" role="status"></p><p id="u-consejo" style="color:var(--suave)"></p></div>
+                <div class="prob" id="u-prob"><p><span>Probabilidad de moho</span><span id="u-pct"></span></p><div class="tira" id="u-barra"><span></span><span></span></div></div>
+                <dl class="datos"><div><dt>Lote</dt><dd id="u-lote"></dd></div><div><dt>Cámara</dt><dd id="u-camara"></dd></div><div><dt>Fecha y hora</dt><dd id="u-hora"></dd></div></dl>
+                <div><p class="rotulo">¿Qué era en realidad?</p>
+                  <div class="opciones" id="u-revision"><button type="button" class="ok" data-etiqueta="ok">Sano</button><button type="button" class="moho" data-etiqueta="moho">Con moho</button></div></div>
+              </div>
             </div>
-          </div>
-          <div id="vacia" class="vacio"><svg class="i"><use href="#i-imagen"/></svg>Todavía no hay inspecciones en este periodo.</div>
+            <div id="vacia" class="vacio"><svg class="i"><use href="#i-imagen"/></svg>Todavía no hay inspecciones en este periodo.</div>
+          </section>
+          <section class="bloque"><header><h2>Indicadores</h2></header>
+            <dl class="filas"><div><dt>Tiempo de análisis</dt><dd id="tiempo" title="En el servidor, sin contar el envío">—</dd></div><div><dt>Riesgo promedio</dt><dd id="riesgo">—</dd></div><div><dt>Alertas en el periodo</dt><dd id="n-alertas">0</dd></div><div><dt>Alertas sin ver</dt><dd id="n-nuevas">0</dd></div></dl></section>
+        </div>
+
+        <div class="mitades o5">
+          <section class="bloque"><header><h2 id="titulo-serie">Inspecciones por hora</h2></header><div id="serie" class="barras"></div></section>
+          <section class="bloque"><header><h2>Resultados</h2></header>
+            <div class="dona"><div><svg viewBox="0 0 120 120" id="barra" aria-hidden="true"></svg><p><span id="d-total">0</span></p></div><ul class="leyenda" id="leyenda"></ul></div></section>
+        </div>
+
+        <section class="bloque con-tabla o6" id="seccion-historial">
+          <header><h2>Historial y trazabilidad</h2><p class="suave" id="nota-historial"></p></header>
+          <table>
+            <thead><tr><th>Foto</th><th>Lote</th><th>Fecha y hora</th><th>Modelo</th><th>Riesgo</th><th>Alerta</th><th>Persona</th></tr></thead>
+            <tbody id="historial"></tbody>
+          </table>
+          <div id="sin-historial" class="vacio"><svg class="i"><use href="#i-historial"/></svg>Aquí quedará cada inspección, con su foto y lo que se decidió.</div>
         </section>
-        <section class="caja" id="seccion-alertas">
-          <header><h2>Alertas abiertas</h2><span id="cuenta-alertas"></span></header>
-          <ul id="alertas"></ul>
-          <div id="sin-alertas" class="vacio"><svg class="i"><use href="#i-escudo"/></svg>No hay alertas abiertas en este periodo.</div>
-        </section>
-      </div>
-
-      <div class="rejilla mitad">
-        <section class="caja"><header><h2>Distribución de resultados</h2></header>
-          <div class="dona"><div><svg viewBox="0 0 120 120" id="barra" aria-hidden="true"></svg><p><strong id="d-total">0</strong>panetones</p></div><ul class="leyenda" id="leyenda"></ul></div></section>
-        <section class="caja"><header><h2 id="titulo-serie">Inspecciones por hora</h2></header><div id="serie"></div></section>
-      </div>
-
-      <div class="rejilla extras">
-        <div class="caja extra"><svg class="i"><use href="#i-reloj"/></svg><div><p class="nota">Tiempo promedio de análisis</p><p class="valor" id="tiempo">—</p><p class="nota">En el servidor, sin contar el envío</p></div></div>
-        <div class="caja extra"><svg class="i"><use href="#i-escudo"/></svg><div><p class="nota">Nivel de riesgo promedio</p><p class="valor" id="riesgo">—</p><p class="nota" id="nota-riesgo"></p></div></div>
-        <div class="caja extra"><svg class="i"><use href="#i-campana"/></svg><div><p class="nota">Alertas en el periodo</p><p class="valor" id="n-alertas">0</p><p class="nota" id="nota-alertas"></p></div></div>
-      </div>
-
-      <section class="caja" id="seccion-historial">
-        <header><h2>Historial y trazabilidad</h2></header>
-        <table>
-          <thead><tr><th>Foto</th><th>Lote y cámara</th><th>Fecha y hora</th><th>Modelo</th><th>Riesgo</th><th>Alerta</th><th>Persona</th></tr></thead>
-          <tbody id="historial"></tbody>
-        </table>
-        <div id="sin-historial" class="vacio"><svg class="i"><use href="#i-historial"/></svg>Aquí quedará cada inspección, con su foto y lo que se decidió.</div>
-        <p class="suave pie-tabla" id="nota-historial"></p>
-      </section>
-      <p class="credito">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a>.</p>
-    </main>
+      </main>
+      <aside class="derecha">
+        <section id="seccion-alertas" class="o3"><h2>Alertas<span id="cuenta-alertas"></span></h2><ul id="alertas" class="avisos"></ul><button id="ver-alertas" class="boton" type="button" aria-controls="alertas" aria-expanded="false" hidden></button><p id="sin-alertas" class="vacio"><svg class="i"><use href="#i-escudo"/></svg>No hay alertas abiertas.</p></section>
+        <section class="o5"><h2>Actividad</h2><ul id="actividad" class="avisos hilo"></ul><p id="sin-actividad" class="vacio">Sin movimientos en este periodo.</p></section>
+        <section id="seccion-camaras" class="o5"><h2>Cámaras<span id="luz" class="etiqueta nada"><span class="punto"></span><span id="conexion">Conectando…</span></span></h2><ul id="camaras" class="avisos"></ul></section>
+        <p class="credito de-celular o6">Diseño adaptado de <a href="https://snowui.byewind.com" rel="noreferrer">SnowUI</a></p>
+      </aside>
+    </div>
     <p id="error-accion" class="flotante" role="alert" hidden></p>
   </div>
 <script>
 {{comun.js}}
 const CADA = 4000, CADA_QUIETO = 15000, QUIETO = 120000;  // tras 2 minutos sin novedades consulta menos: baja el gasto
 const CADA_EN_VIVO = 60000;  // con WebSocket solo se comprueba de vez en cuando, por si se perdió un aviso
+// El buscador de lote va en la cabecera, como en el kit; en el celular queda junto al periodo
+const ANCHO_PC = matchMedia("(min-width: 1024px)");
+const ubicarBuscador = () => ANCHO_PC.matches ? $("cabecera").prepend($("buscar")) : document.querySelector(".filtros").prepend($("buscar"));
+ANCHO_PC.addEventListener("change", ubicarBuscador); ubicarBuscador();
 const RIESGO = { bajo: "Riesgo bajo", medio: "Riesgo medio", alto: "Riesgo alto" };
 const GRUPOS = [["ok", "Conformes"], ["moho", "Con moho"], ["deforme", "Deformes"], ["revisar", "Por revisar"], ["sin_modelo", "Sin veredicto"]];
 const ALERTA = { nueva: "Nueva", reconocida: "Reconocida", resuelta: "Resuelta", falsa_alarma: "Falsa alarma" };
-let huella = "", primera = null, reloj = 0, turno = 0, novedad = Date.now(), consultado = 0, relojAccion = 0;
+let huella = "", primera = null, animar = false, abierta, reloj = 0, turno = 0, novedad = Date.now(), consultado = 0, relojAccion = 0;
 
-function conexion(clase, texto) { $("luz").className = "pastilla " + clase; $("conexion").textContent = texto; }
+function conexion(clase, texto) { $("luz").className = "etiqueta " + clase; $("conexion").textContent = texto; }
 function consulta() {
   const dias = +$("periodo").value, desde = new Date(); desde.setHours(0, 0, 0, 0); desde.setDate(desde.getDate() - dias);
   const q = new URLSearchParams({ desde: desde.toISOString(), minutos_utc: -new Date().getTimezoneOffset() });
@@ -139,44 +134,59 @@ async function refrescar() {
   try {
     const t = await api("tablero?" + q);
     if (mio !== turno) return;
-    mostrarError("error"); conexion(canal.vivo ? "ok" : "revisar", (canal.vivo ? "En vivo" : "Se actualiza cada pocos segundos") + " · " + new Date().toLocaleTimeString("es-PE"));
+    mostrarError("error"); conexion(canal.vivo ? "ok" : "revisar", canal.vivo ? "En vivo" : "Cada pocos segundos"); $("luz").title = "Actualizado " + new Date().toLocaleTimeString("es-PE");
     pintar(t);
   } catch (e) {
     if (mio !== turno) return;
     conexion("moho", "Sin conexión"); mostrarError("error", e);
   }
 }
-// Si nada cambió no se redibuja: las fotos no parpadean ni se vuelven a descargar
+// Si nada cambió no se redibuja: las fotos no parpadean, no se vuelven a descargar y nada se anima de más
 function pintar(t) {
-  $("camaras").replaceChildren(...t.camaras.length ? t.camaras.map(c => pastilla(c.activa ? c.pendientes ? "revisar" : "ok" : "nada",
-    `${c.nombre}: ${c.activa ? "activa" : "sin señal desde " + hora(c.visto, true)}${c.pendientes ? `, ${c.pendientes} por enviar` : ""}`, "camara")) : [pastilla("nada", "Ninguna cámara encendida todavía", "camara")]);
+  camaras(t.camaras);
+  document.querySelectorAll("[data-hace]").forEach(e => e.textContent = hace(e.dataset.hace));
   const nueva = JSON.stringify([t.total, t.serie, t.ultimas.map(i => [i.id, i.version, i.revision]), t.abiertas.map(i => [i.id, i.version]), t.por_estado]);
   if (nueva === huella) return;
-  huella = nueva; novedad = Date.now();
-  const n = k => t.por_estado[k] || 0, de = k => t.total ? pct(n(k) / t.total) + " del total" : "Sin inspecciones";
-  $("n-total").textContent = t.total + (t.total >= t.tope ? "+" : ""); $("nota-total").textContent = t.total >= t.tope ? `Se muestran las últimas ${t.tope}` : "En el periodo";
-  $("n-ok").textContent = n("ok"); $("nota-ok").textContent = de("ok");
-  $("n-moho").textContent = n("moho"); $("nota-moho").textContent = de("moho"); $("kpi-moho").className = n("moho") ? "kpi rojo" : "kpi";
-  $("aciertos").textContent = t.confirmados ? pct(t.aciertos / t.confirmados) : "—";
-  $("nota-aciertos").textContent = t.confirmados ? `${t.aciertos} de ${t.confirmados} que confirmó una persona` : "Sin medir: confirma inspecciones para calcularlo";
+  animar = huella !== ""; huella = nueva; novedad = Date.now();
+  const n = k => t.por_estado[k] || 0, de = k => t.total ? pct(n(k) / t.total) : "";
+  rodar($("n-total"), t.total + (t.total >= t.tope ? "+" : "")); $("nota-total").textContent = t.total >= t.tope ? `Últimas ${t.tope}` : $("periodo").selectedOptions[0].textContent;
+  rodar($("n-ok"), n("ok")); $("nota-ok").textContent = de("ok");
+  rodar($("n-moho"), n("moho")); $("nota-moho").textContent = de("moho");
+  rodar($("aciertos"), t.confirmados ? pct(t.aciertos / t.confirmados) : "—");
+  $("nota-aciertos").textContent = t.confirmados ? `${t.aciertos} de ${t.confirmados}` : "Sin medir"; $("nota-aciertos").title = t.confirmados ? "Acertó en las que confirmó una persona" : "Confirma inspecciones para calcularlo";
   $("tiempo").textContent = t.ms_promedio == null ? "—" : (t.ms_promedio / 1000).toFixed(t.ms_promedio < 1000 ? 2 : 1) + " s";
-  $("riesgo").replaceChildren(t.riesgo_promedio ? chapaRiesgo({ riesgo: t.riesgo_promedio }) : "—");
-  $("nota-riesgo").textContent = t.con_veredicto ? `Promedio de ${t.con_veredicto} con veredicto` : "Aún sin veredictos";
-  $("n-alertas").textContent = t.alertas; $("nota-alertas").textContent = `Abiertas: ${t.alertas_activas} · Sin ver: ${t.alertas_por_estado.nueva || 0}`;
+  $("riesgo").replaceChildren(t.riesgo_promedio ? nivel({ riesgo: t.riesgo_promedio }) : "—");
+  $("n-alertas").textContent = t.alertas; $("n-nuevas").textContent = t.alertas_por_estado.nueva || 0;
   document.querySelectorAll("[data-alertas]").forEach(e => { e.textContent = t.alertas_activas; e.hidden = !t.alertas_activas; });
-  distribuir(t); columnas(t.serie); historial(t.ultimas); alertas(t);
-  $("nota-historial").textContent = t.total > t.ultimas.length ? `Se ven las últimas ${t.ultimas.length}. El reporte trae todas las del periodo.` : "";
+  distribuir(t); columnas(t.serie); historial(t.ultimas); alertas(t); actividad(t.ultimas);
+  $("nota-historial").textContent = t.total > t.ultimas.length ? `Últimas ${t.ultimas.length}. El reporte trae todas.` : "";
   ultima(t.ultimas[0]);
 }
+const haceVivo = f => { const c = cuando(f); c.dataset.hace = f; return c; };
+function camaras(lista) {
+  const huella = JSON.stringify(lista.map(c => [c.nombre, c.activa, c.pendientes])); if ($("camaras").dataset.huella === huella) return;
+  $("camaras").dataset.huella = huella;
+  $("camaras").replaceChildren(...(lista.length ? lista : [null]).map(c => {
+    const li = crear("li"); if (!c) { li.append(aviso("camara", "Ninguna cámara encendida todavía")); return li; }
+    const a = aviso("camara", c.nombre, c.activa ? c.pendientes ? "Activa" : "Activa, sin pendientes" : "Sin señal desde " + hora(c.visto, true));
+    if (c.pendientes) a.append(etiqueta("revisar", `${c.pendientes} por enviar`)); else if (!c.activa) a.append(etiqueta("nada", "Apagada"));
+    li.append(a); return li;
+  }));
+}
+// Los arcos se quedan en su lugar y cambian de tamaño: así se ve qué creció
 function distribuir(t) {
-  const hay = GRUPOS.filter(([k]) => t.por_estado[k]), corte = hay.length > 1 ? 1.2 : 0;
-  let desde = 0, arcos = "";
-  for (const [k] of hay) {  // el hueco entre tramos los separa aunque los colores se confundan
-    const parte = t.por_estado[k] / t.total * 100;
-    arcos += `<circle class="${k}" cx="60" cy="60" r="50" pathLength="100" stroke="var(--color)" stroke-dasharray="${Math.max(.5, parte - corte)} 100" stroke-dashoffset="${-desde}" transform="rotate(-90 60 60)"/>`;
-    desde += parte;
+  const NS = "http://www.w3.org/2000/svg", hay = GRUPOS.filter(([k]) => t.por_estado[k]), corte = hay.length > 1 ? 1 : 0;
+  if (!$("barra").children.length) for (const k of ["base", ...GRUPOS.map(g => g[0])]) {
+    const c = document.createElementNS(NS, "circle"); c.setAttribute("class", k);
+    for (const [a, v] of Object.entries({ cx: 60, cy: 60, r: 46, pathLength: 100, transform: "rotate(-90 60 60)" })) c.setAttribute(a, v);
+    if (k !== "base") c.style.strokeDasharray = "0 100"; $("barra").append(c);
   }
-  $("barra").innerHTML = arcos || '<circle cx="60" cy="60" r="50" stroke="var(--hundido)"/>'; $("d-total").textContent = t.total;
+  $("barra").getBoundingClientRect(); let desde = 0;
+  for (const [k] of GRUPOS) {
+    const parte = t.total ? (t.por_estado[k] || 0) / t.total * 100 : 0, c = $("barra").querySelector("." + k);
+    c.style.strokeDasharray = `${parte ? Math.max(.6, parte - corte) : 0} 100`; c.style.strokeDashoffset = -desde; desde += parte;
+  }
+  rodar($("d-total"), t.total);
   $("leyenda").replaceChildren(...hay.length ? hay.map(([k, nombre]) => {
     const li = crear("li", "", k); li.append(crear("span", "", "punto"), icono(ICONO[k]), crear("span", nombre), crear("b", `${t.por_estado[k]} · ${pct(t.por_estado[k] / t.total)}`)); return li;
   }) : [crear("li", "Sin inspecciones en este periodo", "suave")]);
@@ -193,70 +203,100 @@ function completar(serie) {
   }
   return puntos;
 }
+// Si las horas son las mismas, las barras cambian de alto en vez de dibujarse otra vez
 function columnas(serie) {
-  const puntos = completar(serie), max = Math.max(...puntos.map(p => p[1])), cada = Math.ceil(puntos.length / (innerWidth < 520 ? 5 : 8));
+  const puntos = completar(serie), max = Math.max(...puntos.map(p => p[1])), cada = Math.ceil(puntos.length / (innerWidth < 520 ? 5 : 7));
   $("titulo-serie").textContent = $("periodo").value === "0" ? "Inspecciones por hora" : "Inspecciones por día";
-  const paso = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(p => max / p <= 3) || 1000, tope = Math.max(paso, Math.ceil(max / paso) * paso);
-  const lineas = [], barras = crear("div", "", "barras");
-  for (let v = 0; v <= tope; v += paso) { const l = crear("div", "", "linea"); l.style.top = `calc((100% - 24px) * ${1 - v / tope})`; l.append(crear("span", v)); lineas.push(l); }
-  barras.append(...puntos.map(([nombre, v], i) => {
-    const c = crear("div", "", "col" + (i === puntos.length - 1 ? " ahora" : "")), b = crear("i"), alto = v / tope * 100 + "%";
-    c.tabIndex = 0; c.setAttribute("role", "img"); c.setAttribute("aria-label", `${nombre}: ${v}`); c.style.setProperty("--alto", alto); b.style.height = alto; c.append(b, crear("em", `${v} · ${nombre}`));
-    if ((puntos.length - 1 - i) % cada === 0) c.append(crear("small", nombre));
-    return c;
-  }));
-  $("serie").replaceChildren(...lineas, barras);
+  const paso = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(p => max / p <= 3) || 1000, tope = Math.max(paso, Math.ceil(max / paso) * paso), marcas = [];
+  for (let v = tope; v >= 0; v -= paso) marcas.push(crear("span", v));
+  const huella = puntos.map(p => p[0]).join(), igual = $("serie").dataset.huella === huella;
+  if (!igual) {
+    const eje = crear("div", "", "eje"), zona = crear("div", "", "columnas"); $("serie").dataset.huella = huella;
+    zona.append(...puntos.map(([nombre], i) => {
+      const c = crear("div", "", "col" + (i === puntos.length - 1 ? " ahora" : "") + (puntos.length > 14 ? " angosta" : "")), b = crear("i"); c.tabIndex = 0; c.setAttribute("role", "img"); b.style.height = "0%"; c.append(b, crear("em"));
+      if ((puntos.length - 1 - i) % cada === 0) c.append(crear("small", nombre)); return c;
+    }));
+    $("serie").replaceChildren(eje, zona); zona.getBoundingClientRect();
+  }
+  $("serie").firstChild.replaceChildren(...marcas);
+  [...$("serie").lastChild.children].forEach((c, i) => {
+    const [nombre, v] = puntos[i]; c.setAttribute("aria-label", `${nombre}: ${v}`); c.style.setProperty("--alto", v / tope); c.children[0].style.height = v / tope * 100 + "%"; c.children[1].textContent = `${v} · ${nombre}`;
+  });
 }
-const chapaRiesgo = i => i.riesgo ? pastilla(i.riesgo, i.riesgo[0].toUpperCase() + i.riesgo.slice(1)) : pastilla("nada", "Sin dato");
-const estadoAlerta = i => pastilla(i.estado_alerta, ALERTA[i.estado_alerta], { nueva: "campana", reconocida: "ojo", resuelta: "ok", falsa_alarma: "nada" }[i.estado_alerta]);
+const nivel = i => i.riesgo ? etiqueta(i.riesgo, i.riesgo[0].toUpperCase() + i.riesgo.slice(1)) : etiqueta("nada", "Sin dato");
+const estadoAlerta = i => etiqueta(i.estado_alerta, ALERTA[i.estado_alerta], { nueva: "campana", reconocida: "ojo", resuelta: "ok", falsa_alarma: "nada" }[i.estado_alerta]);
 function boton(i, etiqueta, texto, clase) { const b = crear("button", texto, clase); b.type = "button"; Object.assign(b.dataset, { id: i.id, etiqueta, version: i.version }); return b; }
+function botonFoto(i) { const b = crear("button", "", "foto"), img = crear("img"); b.type = "button"; b.dataset.ampliar = `${i.lote} · ${hora(i.fecha)} · ${TEXTO[i.resultado]}`; img.src = i.foto; img.alt = "Ampliar foto"; img.loading = "lazy"; b.append(img); return b; }
 function historial(items) {
   $("sin-historial").hidden = items.length > 0; $("historial").closest("table").hidden = !items.length;
-  $("historial").replaceChildren(...items.map(i => {
-    const tr = crear("tr"), img = crear("img"), celda = (rotulo, clase, ...dentro) => { const td = crear("td", "", clase); if (rotulo) td.dataset.rotulo = rotulo; td.append(...dentro.filter(Boolean)); tr.append(td); };
-    img.src = i.foto; img.alt = ""; img.loading = "lazy";
-    celda("", "", img);
-    celda("", "ancho", crear("strong", i.lote), crear("span", i.camara || "", "menor"));
-    celda("", "ancho", hora(i.fecha));
-    celda("", "ancho modelo", pastilla(i.resultado, TEXTO[i.resultado], ICONO[i.resultado]), "moho" in i.probabilidades && crear("span", "Moho " + pct(i.probabilidades.moho), "menor"));
-    celda("Riesgo", "nivel", chapaRiesgo(i));
-    if (i.estado_alerta) celda("Alerta", "", estadoAlerta(i), crear("span", desdeCuando(i), "menor")); else celda("", "");
-    if (i.revision) celda("Persona", "todo", "Era " + REAL[i.revision]);
-    else { const dos = crear("div", "", "pareja"); dos.append(boton(i, "ok", "Sano"), boton(i, "moho", "Con moho")); celda("¿Qué era en realidad?", "todo", dos); }
-    return tr;
-  }));
+  const llenar = (tr, i, foto) => {
+    const celda = (rotulo, clase, ...dentro) => { const td = crear("td", "", clase); if (rotulo) td.dataset.rotulo = rotulo; td.append(...dentro.filter(Boolean)); return td; };
+    let persona;
+    if (i.revision) persona = celda("Persona", "todo", "Era " + REAL[i.revision]);
+    else { const dos = crear("div", "", "pareja"); dos.append(boton(i, "ok", "Sano"), boton(i, "moho", "Con moho")); persona = celda("¿Qué era en realidad?", "todo", dos); }
+    tr.dataset.version = i.version;
+    tr.replaceChildren(foto || celda("", "", botonFoto(i)), celda("", "ancho", crear("span", i.lote), crear("span", i.camara || "", "suave")), celda("", "ancho", crear("span", hora(i.fecha).split(", ")[0]), crear("span", hora(i.fecha).split(", ")[1], "suave")),
+      celda("", "ancho", etiqueta(i.resultado, TEXTO[i.resultado], ICONO[i.resultado]), "moho" in i.probabilidades && crear("span", "Moho " + pct(i.probabilidades.moho), "suave")),
+      celda("Riesgo", "nivel", nivel(i)), i.estado_alerta ? celda("Alerta", "", estadoAlerta(i), crear("span", desdeCuando(i), "suave")) : celda("", ""), persona);
+  };
+  conciliar($("historial"), items, i => { const tr = crear("tr", "", animar ? "recien" : ""); llenar(tr, i); return tr; }, (tr, i) => { if (+tr.dataset.version !== i.version) llenar(tr, i, tr.firstElementChild); }, animar);
 }
 // La hora del último cambio, para la trazabilidad
 const desdeCuando = i => { const a = i.acciones[i.acciones.length - 1]; return a?.fecha ? "Desde " + hora(a.fecha, true) : ""; };
 function alertas(t) {
-  $("sin-alertas").hidden = t.abiertas.length > 0; $("cuenta-alertas").replaceChildren(...t.alertas_activas ? [pastilla("nueva", t.alertas_activas === 1 ? "1 abierta" : t.alertas_activas + " abiertas", "campana")] : []);
-  $("alertas").replaceChildren(...t.abiertas.map(i => {
-    const li = crear("li"), img = crear("img"), que = crear("div", "", "que"), fila = crear("div", "", "fila"), chapas = crear("div", "", "estado");
-    img.src = i.foto; img.alt = ""; chapas.append(estadoAlerta(i), i.riesgo ? pastilla(i.riesgo, "Riesgo " + i.riesgo) : "");
-    que.append(crear("strong", i.revision === "moho" ? "Moho confirmado" : TEXTO[i.resultado]), chapas,
-      crear("span", [i.lote, "foto " + hora(i.fecha), desdeCuando(i).toLowerCase()].filter(Boolean).join(" · "), "suave"));
-    // El siguiente paso va primero y en azul: ver la alerta, y después cerrarla
-    const pasos = [["reconocida", "Reconocer"], ["resuelta", "Resolver"], ["falsa_alarma", "Falsa alarma"]].filter(([a]) => a !== i.estado_alerta);
-    fila.append(...pasos.map(([accion, texto], n) => boton(i, accion, texto, n ? "" : "principal")));
-    li.append(img, que, fila); return li;
-  }));
+  $("sin-alertas").hidden = t.abiertas.length > 0; $("cuenta-alertas").replaceChildren(...t.alertas_activas ? [etiqueta("nueva", t.alertas_activas === 1 ? "1 abierta" : t.alertas_activas + " abiertas")] : []);
+  if (abierta === undefined) abierta = innerWidth >= 1280 && t.abiertas[0]?.id || null;  // la primera ya viene abierta; las que lleguen después, no: moverían los botones bajo el dedo
+  if (animar) { $("alertas").style.pointerEvents = "none"; setTimeout(() => $("alertas").style.pointerEvents = "", 320); }
+  const pasos = (fila, i) => fila.replaceChildren(...[["reconocida", "Reconocer"], ["resuelta", "Resolver"], ["falsa_alarma", "Falsa alarma"]].filter(([a]) => a !== i.estado_alerta).map(([accion, texto], n) => boton(i, accion, texto, n ? "" : "principal")));
+  const titulo = i => i.revision === "moho" ? "Moho confirmado" : TEXTO[i.resultado];
+  conciliar($("alertas"), t.abiertas, i => {
+    const li = crear("li"), linea = crear("div", "", "linea"), cab = aviso(ICONO[i.resultado], titulo(i), linea, "button"), caja = crear("div", "", "desplegable detalle-alerta"), dentro = crear("div"), fila = crear("div", "", "fila");
+    cab.type = "button"; cab.classList.add("alerta"); cab.setAttribute("aria-expanded", i.id === abierta); cab.append(icono("abajo")); linea.append(estadoAlerta(i), haceVivo(i.fecha));
+    pasos(fila, i); dentro.append(botonFoto(i), crear("p", [i.lote, i.camara, i.riesgo && "riesgo " + i.riesgo, "moho" in i.probabilidades && "moho " + pct(i.probabilidades.moho)].filter(Boolean).join(" · "), "suave"), fila);
+    caja.append(dentro); li.append(cab, caja); li.dataset.version = i.version; return li;
+  }, (li, i) => {
+    if (+li.dataset.version === i.version) return;
+    li.dataset.version = i.version; li.querySelector(".aviso > div > span").textContent = titulo(i); pasos(li.querySelector(".fila"), i);
+    // La etiqueta pasa de un estado a otro sin saltar
+    const vieja = li.querySelector(".linea .etiqueta"), ancho = vieja.getBoundingClientRect().width, otra = estadoAlerta(i); vieja.className = otra.className; vieja.replaceChildren(...otra.childNodes);
+    const final = vieja.getBoundingClientRect().width; mover(vieja, [{ width: ancho + "px" }, { width: final + "px" }]);
+  }, animar);
+  $("ver-alertas").hidden = t.abiertas.length <= 3; verAlertas();
+}
+function verAlertas(cambiar) {
+  const lista = $("alertas"), todas = lista.classList.toggle("todas", cambiar ? undefined : lista.classList.contains("todas"));
+  $("ver-alertas").textContent = todas ? "Ver menos" : `Ver las ${lista.children.length} alertas`; $("ver-alertas").setAttribute("aria-expanded", todas);
+  if (cambiar && todas) [...lista.children].slice(3).forEach((li, i) => mover(li, [{ opacity: 0, transform: "translateY(-12px)" }, { opacity: 1, transform: "none" }], 280 + 30 * Math.min(i, 5)));
+}
+function abrirAlerta(cab) {
+  const li = cab.closest("li"), abrir = cab.getAttribute("aria-expanded") !== "true"; abierta = abrir ? li.dataset.clave : null;
+  for (const c of $("alertas").querySelectorAll(".alerta")) c.setAttribute("aria-expanded", c === cab && abrir);
+  if (abrir) morfar(li.querySelector("img"), cab.querySelector(".cuadro").getBoundingClientRect(), 320);  // el ícono se convierte en la foto
+}
+function actividad(items) {
+  const DICE = { ok: "Confirmado sano", moho: "Confirmado con moho", deforme: "Confirmado deforme", reconocida: "Alerta reconocida", resuelta: "Alerta resuelta", falsa_alarma: "Falsa alarma" };
+  const hechos = items.flatMap(i => [{ id: i.id, i, fecha: i.fecha, texto: TEXTO[i.resultado] }, ...i.acciones.filter(a => a.fecha).map((a, n) => ({ id: i.id + n, i, fecha: a.fecha, texto: DICE[a.que] }))]).sort((a, b) => new Date(b.fecha) - new Date(a.fecha)).slice(0, 5);
+  $("sin-actividad").hidden = hechos.length > 0;
+  conciliar($("actividad"), hechos, h => { const li = crear("li"), img = crear("img"), d = crear("span", "", "suave"), c = haceVivo(h.fecha); c.className = ""; img.src = h.i.foto; img.alt = ""; d.append(h.i.lote + " · ", c); li.append(aviso(img, h.texto, d)); return li; }, () => {}, animar);
 }
 function ultima(i) {
-  $("ultima").hidden = !i; $("vacia").hidden = !!i;
+  $("ultima").hidden = !i; $("vacia").hidden = !!i; $("u-riesgo").replaceChildren();
   if (!i) { primera = null; return; }
-  if (primera !== i.id) $("u-foto").src = i.foto;
-  primera = i.id;
-  const e = i.revision || i.resultado, dos = crear("div");
-  $("u-riesgo").replaceChildren(pastilla(i.riesgo || "nada", RIESGO[i.riesgo] || "Riesgo sin dato"));
-  dos.append(crear("strong", i.revision ? (e === "ok" ? "Confirmado sano" : "Confirmado con moho") : TEXTO[e]),
-    crear("span", e === "moho" ? "Separa este panetón" : e === "sin_modelo" ? "Falta que una persona lo mire" : e === "revisar" ? "El modelo no está seguro" : ""));
-  $("u-veredicto").className = "veredicto " + e; $("u-veredicto").replaceChildren(icono(ICONO[e]), dos);
+  const otra = primera !== i.id; if (otra) { $("u-foto").src = i.foto; if (animar) mover($("ultima"), [{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "none" }], 320); }
+  primera = i.id; $("u-foto").parentElement.dataset.ampliar = `${i.lote} · ${hora(i.fecha)} · ${TEXTO[i.resultado]}`;
+  const e = i.revision || i.resultado;
+  $("u-riesgo").append(etiqueta(i.riesgo || "nada", RIESGO[i.riesgo] || "Riesgo sin dato"));
+  $("u-veredicto").textContent = i.revision ? (e === "ok" ? "Confirmado sano" : "Confirmado con moho") : TEXTO[e];
+  $("u-consejo").textContent = e === "moho" ? "Separa este panetón" : e === "sin_modelo" ? "Falta que una persona lo mire" : e === "revisar" ? "El modelo no está seguro" : "";
   const p = i.probabilidades.moho; $("u-prob").hidden = p == null;
-  if (p != null) { $("u-pct").textContent = pct(p); $("u-barra").style.width = p * 100 + "%"; $("u-barra").className = i.resultado; }
+  if (p != null) { $("u-pct").textContent = pct(p); $("u-barra").firstChild.style.flexBasis = p * 100 + "%"; $("u-barra").className = "tira " + i.resultado; }
   $("u-lote").textContent = i.lote; $("u-camara").textContent = i.camara || "—"; $("u-hora").textContent = hora(i.fecha);
   for (const b of $("u-revision").children) { b.dataset.id = i.id; b.dataset.version = i.version; b.setAttribute("aria-pressed", b.dataset.etiqueta === i.revision); }
 }
 $("app").addEventListener("click", async e => {
+  const foto = e.target.closest("[data-ampliar]"), cab = e.target.closest(".alerta");
+  if (foto) return ampliar(foto.querySelector("img"), foto.dataset.ampliar);
+  if (cab) return abrirAlerta(cab);
   const { id, etiqueta, version } = e.target.dataset; if (!id) return;
   const boton = e.target; boton.disabled = true;
   let problema = null;
@@ -266,6 +306,7 @@ $("app").addEventListener("click", async e => {
   clearTimeout(relojAccion); mostrarError("error-accion", problema);
   if (problema) relojAccion = setTimeout(() => mostrarError("error-accion"), 8000);
 });
+$("ver-alertas").onclick = () => verAlertas(true);
 $("exportar").onclick = async () => {
   try {
     const a = crear("a"); a.href = URL.createObjectURL(await api("reporte?" + consulta(), { crudo: true }));
@@ -301,7 +342,7 @@ const canal = {
   },
   caer(ws) {
     if (ws !== this.ws) return;
-    clearInterval(this.latido); clearTimeout(this.pong); this.pong = 0; this.ws = null; this.vivo = false; if (!$("app").hidden) conexion("revisar", "Reconectando… mientras tanto se consulta cada pocos segundos");
+    clearInterval(this.latido); clearTimeout(this.pong); this.pong = 0; this.ws = null; this.vivo = false; if (!$("app").hidden) conexion("revisar", "Reconectando…");
     this.reintentar();
   },
   reintentar() {
@@ -313,10 +354,10 @@ const canal = {
 };
 addEventListener("salir", () => canal.cerrar());
 addEventListener("online", () => canal.yaMismo());
-$("periodo").onchange = $("lote").onchange = () => { huella = ""; refrescar(); };
+$("periodo").onchange = $("lote").onchange = () => { huella = ""; abierta = undefined; refrescar(); };
 document.addEventListener("visibilitychange", () => { if (reloj && document.visibilityState === "visible") { refrescar(); canal.yaMismo(); } });
 pedirClave(async m => {
-  $("ficha").textContent = fichaModelo(m); await refrescar();
+  ponerFicha(m); await refrescar();
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   canal.apagado = false; canal.abrir();
   // En segundo plano no consulta: no gasta llamadas mientras nadie mira
