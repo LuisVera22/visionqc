@@ -17,7 +17,7 @@ Parameters:
 Resources:
   Artefactos:
     Type: AWS::S3::Bucket
-    DeletionPolicy: Retain # aquí queda el modelo entrenado y el estado de Terraform
+    DeletionPolicy: Retain # aquí queda el modelo entrenado
     UpdateReplacePolicy: Retain
     Properties:
       PublicAccessBlockConfiguration:

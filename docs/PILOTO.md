@@ -1,12 +1,35 @@
 # Piloto en AWS
 
-Una foto de panetón desde el celular → **sin moho visible**, **moho detectado** o **revisar a mano**,
-con historial y resumen por lote.
+Un celular fijo toma la foto del panetón y otro dispositivo muestra el resultado: **sin moho visible**,
+**moho detectado** o **revisar a mano**, con alertas, historial y reporte.
 
 ```
-Celular o PC ── HTTPS ──> API Gateway ──> Lambda (FastAPI + ONNX) ──> S3 (fotos)
-                                                              └────> DynamoDB (resultados)
+Celular fijo (/camara) ─────┐
+Otro equipo (/dashboard) ───┴─ HTTPS ─> API Gateway ─> Lambda (FastAPI + ONNX) ─> S3 (fotos)
+                                                                          └────> DynamoDB (resultados)
 ```
+
+## Usar la cámara y el dashboard
+
+1. **Clave de acceso:** en AWS, Systems Manager → Parameter Store → `/visionqc/acceso` → *Show decrypted value*.
+2. **Celular fijo:** abre `/camara` en Chrome (Android) o Safari (iPhone), entra con la clave, escribe el lote,
+   toca *Encender cámara* y acepta el permiso. Fíjalo en un soporte, con cargador, y que la corona del panetón
+   quede dentro del recuadro. Mantén siempre la misma luz.
+3. **Otro dispositivo:** abre `/dashboard` y entra con la misma clave. Se actualiza solo cada 4 segundos, y cada
+   15 si pasan 2 minutos sin novedades.
+
+*Tomar foto* dispara a mano. Con *Automático*, deja la estación vacía un momento; después toma una foto cada vez
+que pones un panetón y queda quieto, y espera a que lo retires antes de la siguiente.
+
+| En el dashboard | De dónde sale |
+|---|---|
+| Conformes, con moho, por revisar | Lo que confirmó una persona; si nadie confirmó, lo que dijo el modelo |
+| Aciertos del modelo | Solo de inspecciones que confirmó una persona. Sin confirmaciones no hay cifra |
+| Riesgo | Alto: moho confirmado o con probabilidad de 85 % o más. Medio: moho con menos o "revisar". Bajo: sano |
+| Riesgo promedio | Promedio de bajo (0), medio (1) y alto (2) en el periodo |
+| Tiempo de análisis | Lo que tarda el servidor, sin contar el envío de la foto |
+
+Sin modelo, la web guarda las fotos y no da ningún veredicto: lo marca una persona.
 
 ## Qué puedes afirmar y qué no
 
@@ -40,7 +63,7 @@ Si AWS dice que la cuenta no permite ese tamaño de máquina:
 El modelo y sus medidas quedan en el bucket del taller, en `corridas/<fecha-hora>/` (`model.onnx`,
 `metrics.json`). Si casi no distingue moho, el proceso se detiene y no construye la imagen.
 
-## 2. Desplegar
+## 2. Publicar
 
 En el mismo CloudShell:
 
@@ -48,22 +71,22 @@ En el mismo CloudShell:
 bash infra/nube.sh desplegar
 ```
 
-Muestra la medición del modelo, pide un correo para los avisos de gasto y enseña el plan de Terraform. No crea
-la API hasta que escribas `yes`. Al final te da la dirección y la clave de acceso.
+Muestra la medición del modelo, pide un correo para los avisos de gasto y publica con CloudFormation
+(`infra/piloto.yaml`). Con un modelo nuevo se corre otra vez: la dirección y la clave no cambian.
 
 La primera foto tras un rato sin uso tarda más, porque Lambda carga el modelo: antes de la demo, envía una.
 
-## 3. Plan B: correrlo en tu PC
-
-Descarga los tres archivos de `corridas/<fecha-hora>/` a `api/pesos/` y corre:
+## 3. Plan B: sin internet, desde tu PC
 
 ```powershell
 pip install -e ".[api]"
-$env:VISIONQC_LOCAL = "1"; $env:CLAVE_ACCESO = "prueba"
-uvicorn api.app:app
+python -m visionqc.cli estacion
 ```
 
-Abre http://127.0.0.1:8000 y entra con `prueba`. Aquí el historial vive en memoria.
+Muestra las dos direcciones y la clave. El celular y el otro equipo van en la misma wifi que la PC. Los navegadores
+solo prestan la cámara a páginas con HTTPS, así que la PC crea su propio certificado: el celular avisa la primera
+vez y hay que aceptarlo. Todo queda en la carpeta `estacion/`. Para usar el modelo entrenado, copia `model.onnx`,
+`labels.json` y `metrics.json` de `corridas/<fecha-hora>/` a `api/pesos/`.
 
 ## Qué crea y cuánto cuesta
 
@@ -83,6 +106,9 @@ US$ 0.50 por corrida y US$ 1.20 como tope.
 | DynamoDB y logs | pocos MB | menos de 0.05 |
 | **Total** | | **menos de 1** |
 
+El dashboard abierto suma cerca de US$ 0.005 por hora de actividad (900 consultas): unos US$ 0.90 al mes si se usa
+8 horas al día, 22 días. Si nadie lo mira o no hay fotos nuevas, consulta menos.
+
 Tarifas de Lambda, API Gateway y ECR leídas en la web de AWS el 22-12-2026. Las de S3, DynamoDB y logs son
 aproximadas.
 
@@ -91,14 +117,14 @@ servicio.
 
 Para borrar todo menos el modelo y las fotos: `bash infra/nube.sh borrar`.
 
-## Fuera del piloto, y por qué
+## Fuera de esta versión, y por qué
 
+- **Usuarios y perfiles:** hay una sola clave de acceso compartida.
+- **Ubicación y tipo de moho:** el modelo clasifica la foto entera; no señala dónde está la mancha.
+- **Video en vivo en el dashboard:** se ve la última foto, no la transmisión.
+- **Aviso al responsable de calidad:** la alerta aparece en las pantallas; no envía mensajes.
 - **Clase "deforme":** no hay ninguna foto para aprenderla.
-- **Cámara fija con OpenCV:** el celular cumple la misma función en la demo.
-- **Usuarios con login propio:** hay una sola clave de acceso compartida.
-- **Dashboard en Streamlit:** el resumen va en la misma pantalla web y no exige instalar nada.
 - **SageMaker:** las cuentas nuevas suelen tener cuota cero y hay que pedirla. CodeBuild cumple la misma función.
-- **Despliegue desde GitHub Actions:** se hace desde CloudShell con un comando.
 
 ## Datos públicos usados
 

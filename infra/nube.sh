@@ -3,7 +3,7 @@
 #   bash infra/nube.sh entrenar    crea el taller, entrena y construye la imagen
 #   bash infra/nube.sh ver         vuelve a mostrar el avance si se cerró CloudShell
 #   bash infra/nube.sh imagen      reconstruye la imagen con el último modelo, sin reentrenar
-#   bash infra/nube.sh desplegar   crea la API con Terraform y te da la dirección y la clave
+#   bash infra/nube.sh desplegar   publica la web (o le pone el último modelo, en la misma dirección)
 #   bash infra/nube.sh borrar      borra todo menos el modelo y las fotos
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,7 +12,8 @@ export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=""
 STACK=visionqc-taller
 PROYECTO=visionqc-taller
 CLAVE_SSM=/visionqc/roboflow
-TF_VERSION=1.17.3
+PILOTO=visionqc-piloto
+CLAVE_ACCESO=/visionqc/acceso
 
 decir() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 morir() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
@@ -108,59 +109,55 @@ imagen() {
   lanzar --environment-variables-override "name=MODO,value=imagen" "name=CORRIDA,value=$corrida"
 }
 
-# Terraform se instala en /tmp: el proveedor de AWS no cabe en el disco de 1 GB de CloudShell
-preparar_terraform() {
-  export TF_DATA_DIR=/tmp/visionqc-tf TF_IN_AUTOMATION=1 CHECKPOINT_DISABLE=1
-  TF=/tmp/terraform-$TF_VERSION/terraform
-  if [ ! -x "$TF" ]; then
-    decir "Descargando Terraform $TF_VERSION"
-    local base=https://releases.hashicorp.com/terraform/$TF_VERSION zip=terraform_${TF_VERSION}_linux_amd64.zip
-    mkdir -p "$(dirname "$TF")"
-    ( cd "$(dirname "$TF")"
-      curl -sSfO "$base/$zip"
-      curl -sSf "$base/terraform_${TF_VERSION}_SHA256SUMS" | grep " $zip\$" | sha256sum -c --quiet
-      python3 -m zipfile -e "$zip" . && chmod +x terraform && rm "$zip" )
-  fi
-  BUCKET=$(salida_stack Artefactos)
-  "$TF" -chdir=infra init -input=false -reconfigure -backend-config="bucket=$BUCKET" >/dev/null
-}
-
 desplegar() {
   mostrar_cuenta
-  preparar_terraform
-  local corrida uri correo="${CORREO_ALERTAS:-}"
+  local bucket corrida uri correo="${CORREO_ALERTAS:-}" url
+  bucket=$(salida_stack Artefactos)
   corrida=$(ultima_corrida)
-  uri=$(aws s3 cp "s3://$BUCKET/corridas/$corrida/imagen.txt" - 2>/dev/null) || morir "No hay imagen: corre primero entrenar."
+  uri=$(aws s3 cp "s3://$bucket/corridas/$corrida/imagen.txt" - 2>/dev/null) || morir "No hay imagen: corre primero entrenar."
   decir "Modelo $corrida"
-  aws s3 cp "s3://$BUCKET/corridas/$corrida/metrics.json" - | python3 -c '
+  aws s3 cp "s3://$bucket/corridas/$corrida/metrics.json" - | python3 -c '
 import json, sys
 t = json.load(sys.stdin)["test_externo"]; m = t["per_class"]["moho"]
 n = sum(map(sum, t["confusion_matrix"]))
 print("Con", n, "fotos de pan (no panetón): recall de moho", format(m["recall"], ".0%"), "y precisión", format(m["precision"], ".0%"))'
-  [ -n "$correo" ] || read -r -p "Correo para los avisos de gasto: " correo
-  decir "Terraform te muestra lo que creará. Escribe yes para aceptarlo"
-  "$TF" -chdir=infra apply -var="cuenta_aws=$CUENTA" -var="correo_alertas=$correo" -var="imagen=$uri"
+  local parametros=("Imagen=$uri")
+  # Si ya está publicado, se conserva el correo de la alerta
+  if ! aws cloudformation describe-stacks --stack-name "$PILOTO" >/dev/null 2>&1; then
+    [ -n "$correo" ] || read -r -p "Correo para los avisos de gasto (Enter para no crear la alerta): " correo
+  fi
+  [ -z "$correo" ] || parametros+=("Correo=$correo")
+  confirmar "Se publicará en esta cuenta: Lambda, API Gateway, S3 privado, DynamoDB y registros."
+  if ! aws ssm get-parameter --name "$CLAVE_ACCESO" --query Parameter.Name >/dev/null 2>&1; then
+    python3 -c 'import secrets; print(secrets.token_hex(6), end="")' | aws ssm put-parameter \
+      --name "$CLAVE_ACCESO" --type SecureString --value file:///dev/stdin >/dev/null
+  fi
+  aws cloudformation deploy --template-file infra/piloto.yaml --stack-name "$PILOTO" \
+    --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
+    --parameter-overrides "${parametros[@]}" --tags Proyecto=visionqc
 
-  local url; url=$("$TF" -chdir=infra output -raw url)
+  url=$(aws cloudformation describe-stacks --stack-name "$PILOTO" \
+    --query "Stacks[0].Outputs[?OutputKey=='Direccion'].OutputValue" --output text)
   decir "Comprobando que responde"
   curl -sSf --retry 5 --retry-delay 3 --retry-all-errors --max-time 60 "${url}salud"
   decir "Listo"
-  echo "Dirección: $url"
-  echo "Clave de acceso: $("$TF" -chdir=infra output -raw clave_acceso)"
+  echo "Celular (cámara):  ${url}camara"
+  echo "Otro dispositivo:  ${url}dashboard"
+  echo "Clave de acceso:   Parameter Store > $CLAVE_ACCESO > Show decrypted value"
 }
 
 borrar() {
   mostrar_cuenta
-  confirmar "Se borrarán la API, los resultados, las imágenes y el taller. El modelo y las fotos se conservan en S3."
-  preparar_terraform
-  # Las fotos se sacan del control de Terraform para que no las borre
-  "$TF" -chdir=infra state rm aws_s3_bucket.fotos aws_s3_bucket_public_access_block.fotos \
-    aws_s3_bucket_policy.solo_https || true
-  "$TF" -chdir=infra destroy -var="cuenta_aws=$CUENTA" -var="correo_alertas=x@ejemplo.com" -var="imagen=x"
+  local bucket; bucket=$(salida_stack Artefactos)
+  confirmar "Se borrarán la web, los resultados, las imágenes, el taller y las claves. El modelo y las fotos se conservan en S3."
+  local pila
+  for pila in "$PILOTO" "$STACK"; do
+    aws cloudformation delete-stack --stack-name "$pila"
+    aws cloudformation wait stack-delete-complete --stack-name "$pila"
+  done
   aws ssm delete-parameter --name "$CLAVE_SSM" 2>/dev/null || true
-  aws cloudformation delete-stack --stack-name "$STACK"
-  aws cloudformation wait stack-delete-complete --stack-name "$STACK"
-  decir "Borrado. Quedan en S3 el modelo ($BUCKET) y el bucket de fotos."
+  aws ssm delete-parameter --name "$CLAVE_ACCESO" 2>/dev/null || true
+  decir "Borrado. Quedan en S3 el modelo ($bucket) y el bucket de fotos."
 }
 
 case "${1:-}" in

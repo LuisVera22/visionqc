@@ -25,13 +25,6 @@ api/pesos/*.json
 # Estación local: fotos, resultados, clave y certificado
 /estacion/
 
-# Terraform
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-*.tfplan
-
 # Editor / SO
 .vscode/
 .idea/
