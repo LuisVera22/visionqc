@@ -53,9 +53,12 @@ def download(ds: ExternalDataset, dest: Path) -> Path:
         from roboflow import Roboflow
     except ImportError as exc:
         raise RuntimeError('Instala el extra: pip install -e ".[roboflow]"') from exc
-    dest.mkdir(parents=True, exist_ok=True)
+    if (dest / "data.yaml").exists():
+        return dest  # ya descargado
+    dest.parent.mkdir(parents=True, exist_ok=True)
     project = Roboflow(api_key=api_key).workspace(ds.workspace).project(ds.project)
-    project.version(ds.version).download("yolov8", location=str(dest), overwrite=False)
+    # Con overwrite=False la librería no descarga nada si la carpeta existe, aunque esté vacía o a medias
+    project.version(ds.version).download("yolov8", location=str(dest), overwrite=True)
     return dest
 
 

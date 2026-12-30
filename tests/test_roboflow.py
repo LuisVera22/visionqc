@@ -1,4 +1,6 @@
 import json
+import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -6,7 +8,7 @@ from conftest import make_image
 from PIL import Image
 
 from visionqc.cli import main
-from visionqc.roboflow import ExternalDataset, adapt_yolo, load_config
+from visionqc.roboflow import ExternalDataset, adapt_yolo, download, load_config
 
 PRIORITY = ["moho", "deforme", "ok"]
 
@@ -101,3 +103,37 @@ def test_externos_fails_when_a_class_gets_no_images(tmp_path, monkeypatch, clase
     )
     args = ["--config", "t.yaml", "externos", "--datasets", "d.yaml", "--solo-adaptar"]
     assert main(args) == codigo
+
+
+class RoboflowFalso:
+    """Imita a la librería: si la carpeta existe y overwrite es False, vuelve sin descargar."""
+
+    descargas = 0
+
+    def __init__(self, api_key):
+        pass
+
+    def workspace(self, _):
+        return self
+
+    project = version = workspace
+
+    def download(self, formato, location, overwrite):
+        if Path(location).exists() and not overwrite:
+            return
+        type(self).descargas += 1
+        Path(location).mkdir(exist_ok=True)
+        (Path(location) / "data.yaml").write_text("names: [bread]\n")
+
+
+@pytest.mark.parametrize("previa", [False, True])
+def test_download_really_downloads_once(tmp_path, monkeypatch, previa):
+    monkeypatch.setitem(sys.modules, "roboflow", types.SimpleNamespace(Roboflow=RoboflowFalso))
+    monkeypatch.setenv("ROBOFLOW_API_KEY", "x")
+    RoboflowFalso.descargas = 0
+    dest = tmp_path / "external" / "fuente"
+    if previa:  # quedó vacía de un intento anterior
+        dest.mkdir(parents=True)
+    assert (download(ds("crop"), dest) / "data.yaml").exists()
+    download(ds("crop"), dest)
+    assert RoboflowFalso.descargas == 1
